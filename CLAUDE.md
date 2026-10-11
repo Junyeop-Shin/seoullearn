@@ -9,9 +9,10 @@
 - 멘티 이름·학년, 멘토 이름·연락처·소속은 멘토 브라우저에만 저장하고 서버·LLM으로 보내지 않는다. 서버가 만드는 초안에는 [멘티명] 같은
   자리표시를 두고, 화면이 그 자리를 채운다. 멘티 연락처·학교는 어디에서도 입력받지 않는다. (2026-10-09 변경: docs/workflow.md)
   플랫폼에서 복사해 붙여 넣은 활동보고서(이름 칸이 들어 있다)는 브라우저에서 나눈다 (frontend/src/lib/reportSplit.js).
+  멘토가 글에 적은 등록 이름은 보내기 직전에 브라우저가 자리표시로 바꾸고 응답에서 되돌린다 (frontend/src/lib/nameMask.js).
 - 사용자 입력은 LLM에 보내기 전에 ai-server/app/guard.py를 거친다 (이름·전화번호·학교명 가리기, 아동 안전 신호 감지).
   아동 안전 신호가 있으면 LLM을 부르지 않고 운영사무국(즉시) 안내를 돌려준다.
-- 개발 중에는 Gemini 무료 등급을 쓰므로 synthetic/ 가상 데이터만 쓴다.
+- 개발 중에는 synthetic/ 가상 데이터만 쓴다. 실제 멘티·멘토 정보를 AI 제공사(지금은 OpenAI)로 보내지 않는다.
 - AI는 초안까지만 만든다. 입력에 없는 사실(날짜, 점수, 진도, 상담 내용)을 만들지 않는다.
 - 인계 요약은 허용 목록 방식이다. 출석 패턴, 과제 수행, 학습 태도, 수강 강의·진도만 넣고
   학업 수준(이해도·성적)과 정서 상담 내용은 절대 넣지 않는다 (forms/handover_summary.json).
@@ -33,8 +34,8 @@
 
 ## 구조
 - ai-server/  Python FastAPI AI 서버 (RAG, 양식 엔진, 계획 추천). LangChain init_chat_model로 LLM 교체.
-- backend/    Spring Boot 업무 백엔드 (로그인·역할, 양식 스키마 제공, AI 서버 중계)  ← 1단계에서 생성
-- frontend/   Vue 3 화면  ← 1단계에서 생성
+- backend/    Spring Boot 업무 백엔드 (로그인·역할, 양식 스키마 제공, AI 서버 중계)
+- frontend/   Vue 3 화면
 - data/       RAG 원본 문서(manual, notice), glossary.csv
 - eval/       평가셋(eval_set.json), 실행 결과(runs/, Git 제외), 리포트(reports/)
 - forms/      양식 스키마 JSON (양식 하나 = 파일 하나)
@@ -44,6 +45,9 @@
 
 ## 명령
 - 테스트: docker compose run --rm ai-server python -m unittest discover -s tests -v
+- 화면 테스트: cd frontend && npx vitest run && npx vite build (템플릿 오류는 빌드에서만 잡힌다)
+- 백엔드 테스트: cd backend && ./gradlew test
+- 브라우저 점검: scripts/e2e_demo.mjs (실행 방법은 파일 머리 주석. 실제 AI를 부르므로 꼭 필요할 때만 돌린다)
 - 데이터 검증: python scripts/validate_docs.py && python scripts/check_eval_set.py && python scripts/check_project_data.py
 - 평가: docker compose run --rm ai-server python -m evaluation.run_eval --config <설정> --corpus v1|v2 [--retrieval-only]
 

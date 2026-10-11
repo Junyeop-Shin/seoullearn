@@ -157,5 +157,5 @@ def build(reports: list[dict], llm: ChatLLM) -> dict:
             warnings.append(f"'{item['label']}'에서 학업 수준이나 정서·개인 사정에 해당하는 문장 {len(dropped)}개를 뺐습니다.")
         summary[key] = text
     return {"summary": summary, "labels": labels, "warnings": warnings, "pii_masked": sorted(pii), "errors": errors,
-            "reminders": ["인계 요약은 이전 멘토가 내용을 확인한 뒤 운영사무국·이음단을 통해 전달합니다.",
+            "reminders": ["인계 요약은 이전 멘토가 내용을 확인한 뒤 자치구 이음단을 통해 전달합니다.",
                           "학업 수준(성적·이해도)과 정서·상담 내용은 인계하지 않습니다."]}

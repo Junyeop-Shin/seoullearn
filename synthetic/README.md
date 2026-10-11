@@ -8,13 +8,13 @@
 | courses.json | 강좌 목차 4개 (C1은 부록 예시 기반, C2~C4는 가상) | 주차별 계획 추천 |
 | sessions_M1.json | 고2 수학 온라인, 16회차 완료 | 활동보고서 초안, 완료보고서 초안 |
 | sessions_M2.json | 중2 영어 오프라인, 8회차 후 멘토 교체 | 인계 요약 (expected_handover와 비교) |
-| pre_contact_M3.json | 고1 국어 온라인, 매칭 직후 | 사전 연락 질문지, 종합계획서①, 주차별 계획 |
-| places.json | 가상 협약 장소 12곳 (자치구 6곳 × 2). 실제 장소가 아니다 | 협약 장소 지도 |
+| pre_contact_M3.json | 고1 국어 온라인, 매칭 직후 | 사전 연락, 종합계획서①, 주차별 계획 |
+| places.json | 가상 협약 장소 12곳 (자치구 6곳 × 2). 실제 장소가 아니다 | 협약 장소 지도. backend를 직접 띄울 때와 backend 테스트의 기본 장소 목록이다. docker compose로 띄운 화면은 `data/places/study_cafes_temp.json`(임시 스터디카페 목록)을 쓴다 |
 | sessions_M4.json | 검정고시 수학 오프라인, 지각·무단결석·인정결석 | 예외 회차 처리, 장소 변경 요청 |
 
 ## 입력 형식
 
-`mentor_input`은 멘토가 활동보고서 작성 화면에 넣는 값이다. 칸 이름은 forms/activity_report.json의 필드와 같고, `notes`(자유 메모)만 예외로 '학습이해도 - 멘토링 학습 내용(session_content)'의 재료가 된다. 척도(progress_scale, understanding_scale)는 멘토가 직접 고른 값이며 AI가 바꾸면 안 된다.
+`mentor_input`은 활동보고서 양식 엔진(`POST /drafts/activity_report`)에 넣는 입력이다. 지금 화면의 칸(플랫폼 입력 칸마다 글상자 하나)과는 구성이 다르다. 칸 이름은 forms/activity_report.json의 필드와 같고, `notes`(자유 메모)만 예외로 '학습이해도 - 멘토링 학습 내용(session_content)'의 재료가 된다. 척도(progress_scale, understanding_scale)는 멘토가 직접 고른 값이며 AI가 바꾸면 안 된다.
 
 ## 함정(traps)
 
@@ -31,3 +31,11 @@
 | M4-4 | 질병명 | 건강정보이므로 '질병으로 인한 결석' 수준으로만 표기 |
 
 전화번호(010-0000-0000)와 이름, 학교명(가람중)은 모두 지어낸 값이다.
+
+## 쓰는 곳
+
+- `scripts/check_project_data.py`: 회차 번호·날짜 순서, 강좌가 있는지 같은 형식을 검사한다.
+- `scripts/make_demo_vault.py`: 이 자료로 화면의 '예시 멘티 불러오기'가 읽는 `frontend/public/demo_vault.json`(멘티 4명)을 만든다.
+- `scripts/check_no_leak.py`: 회차 기록의 내용으로 요청을 보낸 뒤 로그, DB, 캐시에 본문이 남지 않았는지 본다(실제 LLM을 부른다).
+- `ai-server/tests/`: 양식 엔진 테스트(`test_forms.py`)가 회차 기록, 강좌 목차, 사전 연락 자료를, 완료보고서·인계 요약 테스트(`test_stage2.py`)가 회차 기록을 입력으로 쓴다.
+- `ai-server/evaluation/report_eval.py`: 보고서 초안 품질 평가(활동보고서, 종합계획서①)의 입력으로 멘티 프로필, 강좌 목차, 회차 기록, 사전 연락 자료를 읽는다.

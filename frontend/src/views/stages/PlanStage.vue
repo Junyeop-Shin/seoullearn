@@ -369,8 +369,8 @@ const save = () => run('save', async () => {
       <p class="notice" data-test="export">서식 파일은 저장한 내용으로 이 브라우저 안에서 채웁니다. 내려받아 1회차 활동보고서에 첨부해 주세요. 파일 이름의 멘토코드는 멘토 설정의 이름과 연락처 뒤 네 자리로 만듭니다.</p>
       <div class="savebar">
         <button class="primary" :disabled="!!busy" data-test="save">{{ busy === 'save' ? '저장하는 중…' : '저장' }}</button>
-        <button type="button" :disabled="!!busy" data-export="hwpx" aria-label="한글(hwpx)로 내려받기" @click="exportAs('hwpx')">한글<span class="wide-only">(hwpx)로</span> 내려받기</button>
-        <button type="button" :disabled="!!busy" data-export="docx" aria-label="워드(docx)로 내려받기" @click="exportAs('docx')">워드<span class="wide-only">(docx)로</span> 내려받기</button>
+        <button type="button" :disabled="!!busy" data-export="hwpx" aria-label="한글(hwpx)로 내려받기" @click="exportAs('hwpx')"><span>한글<span class="wide-only">(hwpx)로</span> 내려받기</span></button>
+        <button type="button" :disabled="!!busy" data-export="docx" aria-label="워드(docx)로 내려받기" @click="exportAs('docx')"><span>워드<span class="wide-only">(docx)로</span> 내려받기</span></button>
       </div>
       </fieldset>
     </form>
