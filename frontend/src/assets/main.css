@@ -64,8 +64,9 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }   /* 응답을 기�
 .side .mentee-list { margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
 .side .mentee-list:empty { display: none; }
 .side a.nav.add { border: 1px dashed var(--line-strong); margin-bottom: 6px; color: var(--ink); font-weight: 600; }
-/* 멘티가 많아 메뉴가 길어져도 계정·로그아웃 줄은 사이드바 아래에 늘 보이게 */
-.side .foot { margin-top: auto; padding: 14px 10px 16px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 8px; position: sticky; bottom: 0; background: var(--side); }
+/* 멘티가 많아 메뉴가 길어져도 계정·로그아웃 줄은 사이드바 아래에 늘 보이게.
+   bottom은 사이드바의 아래 여백(12px)만큼 내린다: 0이면 그 여백 틈으로 뒤의 메뉴가 비친다 */
+.side .foot { margin-top: auto; padding: 14px 10px 16px; border-top: 1px solid var(--line); display: flex; align-items: center; gap: 8px; position: sticky; bottom: -12px; background: var(--side); }
 .side .foot .who { flex: 1; min-width: 0; font-size: var(--fs-sm); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side .foot .who small { display: block; color: var(--side-muted); font-size: var(--fs-xxs); font-weight: 400; }
 .topbar { display: none; }
