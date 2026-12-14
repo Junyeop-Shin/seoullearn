@@ -22,9 +22,10 @@ const copyDraft = () => copyText(props.res.inquiry_draft, '문의 초안')
     </div>
     <ul v-if="res.required_inputs?.length" class="muted"><li v-for="x in res.required_inputs" :key="x">{{ x }}</li></ul>
 
-    <!-- 근거로 쓴 자료는 원문을 펼쳐 볼 수 있다 (답이 맞는지 바로 확인할 수 있게). 계산 답변처럼 원문이 없으면 이름표만 보인다 -->
+    <!-- 근거로 쓴 자료는 원문을 펼쳐 볼 수 있다 (답이 맞는지 바로 확인할 수 있게). 계산 답변처럼 원문이 없으면 이름표만 보인다.
+         적용 범위가 정해진 자료는 이름표 아래에 그 범위를 늘 보여 준다: 답이 그 자료의 규정을 다른 상황에 옮겨 썼을 수 있다 -->
     <div v-if="res.sources?.length" class="cards" data-test="citations">
-      <details v-for="(s, i) in res.sources" :key="i" class="mini source"><summary><span class="t">근거</span>{{ s.cite }}</summary><div class="pre">{{ s.text }}</div></details>
+      <details v-for="(s, i) in res.sources" :key="i" class="mini source"><summary><span class="t">근거</span>{{ s.cite }}<span v-if="s.scope" class="notice" data-test="scope">적용 범위: {{ s.scope }}</span></summary><div class="pre">{{ s.text }}</div></details>
     </div>
     <div v-else-if="res.citations?.length" class="cards" data-test="citations">
       <div v-for="(c, i) in res.citations" :key="i" class="mini"><span class="t">근거</span>{{ c }}</div>

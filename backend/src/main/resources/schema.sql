@@ -1,3 +1,6 @@
+-- backend가 시작할 때마다 돌린다 (application.yml의 spring.sql.init.mode: always). 그래서 여러 번 돌아도 되게 IF NOT EXISTS로만 쓴다.
+-- JPA는 테이블을 만들지 않고 맞는지만 본다 (ddl-auto: validate). 열을 바꾸면 엔티티(AppUser, UnansweredQuestion)도 함께 고친다.
+--
 -- 회원 테이블. 아이디, 비밀번호 해시, 역할, 전자우편(비밀번호 재설정용), 가입 전 동의 기록(동의한 문서의 시행일, 동의한 일시)만 저장한다.
 -- 실명, 학교, 연락처, 멘티 관련 정보를 담는 열이나 테이블은 만들지 않는다.
 CREATE TABLE IF NOT EXISTS app_user (
@@ -9,7 +12,7 @@ CREATE TABLE IF NOT EXISTS app_user (
     consented_at    TIMESTAMP WITH TIME ZONE,
     email           VARCHAR(100)
 );
--- 동의 기록 열이 생기기 전에 만든 DB에도 열을 더한다
+-- 동의 기록 열과 전자우편 열이 생기기 전에 만든 DB에도 열을 더한다
 ALTER TABLE app_user ADD COLUMN IF NOT EXISTS consent_version VARCHAR(10);
 ALTER TABLE app_user ADD COLUMN IF NOT EXISTS consented_at TIMESTAMP WITH TIME ZONE;
 ALTER TABLE app_user ADD COLUMN IF NOT EXISTS email VARCHAR(100);

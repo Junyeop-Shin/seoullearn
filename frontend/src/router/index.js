@@ -1,3 +1,4 @@
+// 화면 주소 목록과 들어가기 전 검사(로그인, 관리자). 화면은 주소마다 따로 불러온다 (처음 여는 화면만 내려받게).
 import { createRouter, createWebHistory } from 'vue-router'
 import { auth, loadUser } from '../stores/auth'
 
@@ -40,6 +41,7 @@ router.onError((e, to) => {
   if (/dynamically imported module|module script failed|Importing a module script/i.test(e?.message || '')) window.location.assign(to.fullPath)
 })
 
+// 처음 한 번만 서버 세션을 물어 로그인 여부를 정한다. meta.public이 없는 주소는 모두 로그인이 필요하다
 router.beforeEach(async (to) => {
   if (!auth.checked) await loadUser()
   if (!to.meta.public && !auth.user) return '/login'

@@ -34,6 +34,7 @@ JSON 한 개만 출력: {"unsupported": ["초안에서 문제인 구절", ...]} 
 
 
 class FakeLLM:
+    """네트워크 없이 흐름만 확인하는 가짜 모델. 만들 항목마다 입력을 그대로(없으면 '(가짜 초안)') 돌려준다."""
     name = "fake"
 
     def complete(self, system: str, user: str) -> str:
@@ -117,10 +118,12 @@ def score(form_id: str, case: dict, inputs: dict, extra: dict, res) -> dict:
     risk = []
     if form_id == "plan_initial":
         for k, t in _texts(draft):
+            # [멘티명] 같은 자리표시 칸은 화면이 채우므로 보지 않는다
             if t.startswith("["):
                 continue
             if checks.plain_text(t)[0] != t:
                 risk.append(f"{k}: 특수문자")
+            # 내용이 많으면 플랫폼 등록 오류가 난다(활동가이드 p.29). 칸별 제한은 확인하지 못해 300자로 잡았다 (forms/plan_initial.json)
             if len(t) > 300:
                 risk.append(f"{k}: {len(t)}자")
     not_empty = [k for k in case.get("expect_empty", []) if str(draft.get(k) or "").strip()]

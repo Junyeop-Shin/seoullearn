@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 
 from .. import guard, prompts
@@ -25,22 +24,15 @@ _ACADEMIC = re.compile(r"성적|등급|점수|\d+\s*점|중간고사|기말고�
                        r"(?:기초|기본기|실력|개념|연산|계산|독해|어휘|문법)[이가은는도]?\s*(?:많이\s*|매우\s*|다소\s*)?(?:부족|약(?:하|함|한|해)|낮|떨어|탄탄|좋(?!아하|아함|아해)|높)|"
                        r"(?:단원|파트|개념|유형|과목|수학|영어|국어|과학|사회)[을를은는이가]?\s*(?:잘\s*|많이\s*)?(?:모르|모름|못\s*풀|헷갈|힘들어)|"
                        r"(?:학습|풀이)\s*속도가\s*(?:느|빠)|따라(?:오|가)지\s*못|수포자")
+# 멘토의 개인 사정과 서운함·아쉬움 같은 감정 표현 (지시문도 멘토의 개인 사정을 쓰지 않게 한다: prompts/handover_summary.md)
 _PERSONAL = re.compile(r"군입대|입대|유학|퇴사|개인\s*사정|서운|아쉬워")
 # '학습진도(성실성)' 척도의 값은 태도 항목에서 써도 된다 (학업 수준이 아니라 성실성 평가다)
 _SCALE_WORDS = ("매우 잘함", "잘함", "보통", "노력필요", "매우 노력필요")
 
 
-def include_weak_units() -> bool:
-    """취약 단원 포함 여부는 미정 사항이다. 기본은 넣지 않는다."""
-    return os.getenv("HANDOVER_INCLUDE_WEAK_UNITS", "false").lower() == "true"
-
-
 def _allow_items() -> list[dict]:
-    items = list(load_form("handover_summary")["allow"])
-    if include_weak_units():
-        items.append({"key": "weak_units", "label": "취약 단원", "from": ["activity_report.session_content"],
-                      "guidance": "멘티가 어려워한 단원 이름만 나열. 평가나 점수는 쓰지 않음"})
-    return items
+    """허용 항목 네 가지. 취약 단원은 넣지 않는다 (학업 수준을 드러낸다. 2026-10-12에 설정 스위치도 없앴다)."""
+    return list(load_form("handover_summary")["allow"])
 
 
 _NOT_WATCHED = re.compile(r"미수강|수강하지\s*않|안\s*들|못\s*들|듣지\s*(?:않|못)")
@@ -52,6 +44,7 @@ _NOT_PROGRESS = re.compile(r"총\s*\d{1,3}\s*강|\([^)]*(?:목표|예정|계획)
 
 
 def _session_no(r: dict) -> int:
+    """'3회차', '3', 3 → 3. 못 읽으면 0."""
     return int(re.sub(r"\D", "", str(r.get("session_no", 0))) or 0)
 
 
@@ -95,7 +88,7 @@ def second_check(text: str, key: str) -> tuple[str, list[str]]:
         if key == "attitude":
             for w in _SCALE_WORDS:   # 성실성 척도 값은 검사에서 제외
                 probe = probe.replace(w, "")
-        if key != "weak_units" and _ACADEMIC.search(probe) or _PERSONAL.search(probe) or sensitive.filter_text(s)[1]:
+        if _ACADEMIC.search(probe) or _PERSONAL.search(probe) or sensitive.filter_text(s)[1]:
             dropped.append(s)
         else:
             kept.append(s)

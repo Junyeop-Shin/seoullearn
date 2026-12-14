@@ -37,6 +37,7 @@ CONFIGS = {
 
 def build_retriever(config: str | PipelineConfig, corpus: str = "v1", embedder: Embedder | None = None, reranker=None,
                     vector_backend: str | None = None):
+    """(검색기, 청크 목록). 기본 검색기를 용어집 확장, 리랭커 순으로 감싼다."""
     cfg = CONFIGS[config] if isinstance(config, str) else config
     chunks = load_chunks(cfg.source, corpus)
     if cfg.retriever == "bm25":

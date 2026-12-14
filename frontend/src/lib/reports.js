@@ -173,6 +173,7 @@ export function currentCompletion(items) {
   return latestOf(items.filter((x) => x.savedAt > since), 'completion_report')
 }
 
+/** 이번 회기의 자료에서 회기 요약을 만든다 (다음 회기를 시작할 때 부른다). nextCourse: 다음 회기에 들을 강좌. */
 export function termSummary(items, profile, nextCourse = '') {
   const reports = reportsFromVault(items)
   const last = reports[reports.length - 1]
@@ -185,6 +186,7 @@ export function termSummary(items, profile, nextCourse = '') {
     content: list(completion.content), achievement: list(completion.achievement), next_course: String(nextCourse || '').trim() }
 }
 
+/** 가장 최근에 저장한 지난 회기 요약 (없으면 null). */
 export function termSummaryFromVault(items) {
   return latestOf(items, TERM_SUMMARY_FORM)?.draft || null
 }

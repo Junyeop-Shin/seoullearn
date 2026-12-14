@@ -3,6 +3,9 @@
 - forms/*.json: 필수 속성, source 값, checklist 번호, 인계 allowlist가 실제 필드를 가리키는지
 - synthetic/*: 회차 번호·날짜 순서, 실제 진행시간이 09:00~22:00 안인지, 강좌 존재,
   출석 회차에 활동보고서 필수 입력이 다 있는지
+
+  python scripts/check_project_data.py [저장소 경로]
+오류가 있으면 종료 코드 1. LLM 호출 없음.
 """
 import json
 import re
@@ -79,6 +82,7 @@ def main():
                 else:
                     h1, m1, h2, m2 = map(int, m.groups())
                     start, end = h1 * 60 + m1, h2 * 60 + m2
+                    # 멘토링은 09:00~22:00에만 할 수 있고(활동가이드 p.22), 60분 이상이어야 출석으로 인정된다(p.36)
                     if start < 9 * 60 or end > 22 * 60:
                         errors.append(f"{tag}: 09:00~22:00 밖 {mi['actual_time']}")
                     if end - start < 60:

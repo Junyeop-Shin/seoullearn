@@ -6,6 +6,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
+/** 로그인할 때 스프링 시큐리티가 아이디로 회원을 찾는 곳. 역할(MENTOR·ADMIN)을 ROLE_ 권한으로 바꿔 넘긴다. */
 @Service
 public class AppUserDetailsService implements UserDetailsService {
 

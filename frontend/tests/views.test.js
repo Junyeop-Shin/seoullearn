@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryHistory, createRouter } from 'vue-router'
+import { RouterView, createMemoryHistory, createRouter } from 'vue-router'
 import { api } from '../src/api/client'
 import { checklist } from '../src/lib/checklist'
 import { listItems, saveItem } from '../src/stores/vault'
@@ -10,6 +10,7 @@ import * as chat from '../src/stores/chat'
 import ChatView from '../src/views/ChatView.vue'
 import CompletionView from '../src/views/CompletionView.vue'
 import HandoverView from '../src/views/HandoverView.vue'
+import MenteeView from '../src/views/MenteeView.vue'
 import ReportView from '../src/views/ReportView.vue'
 import PlanStage from '../src/views/stages/PlanStage.vue'
 
@@ -19,7 +20,7 @@ async function open(view, alias, path) {
   const router = createRouter({ history: createMemoryHistory(), routes: [{ path: '/mentees/:alias/:rest(.*)*', component: view }, { path: '/:x(.*)*', component: { template: '<i />' } }] })
   router.push(`/mentees/${encodeURIComponent(alias)}/${path}`)
   await router.isReady()
-  const w = mount(view, { global: { plugins: [router] } })
+  const w = mount(RouterView, { global: { plugins: [router] } })   // 실제처럼 경로 안에 띄운다 (화면을 떠날 때 묻는 멘티 화면의 경로 지킴이가 붙는다)
   await settle()
   return w
 }
@@ -84,6 +85,22 @@ describe('완료보고서 화면', () => {
     arrive(drafted)
     await settle()
     expect((await listItems('완료D')).some((x) => x.formId === 'completion_report')).toBe(false)
+  })
+})
+
+describe('멘티 화면', () => {
+  it('다음 회기를 시작하면 고른 학습시간(120분)으로 멘티 정보를 저장한다', async () => {
+    vi.spyOn(api, 'draft').mockResolvedValue(drafted)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await profile('회기A', 'COMPLETION'); await report('회기A', 1)
+    const w = await open(MenteeView, '회기A', '')
+    const next = w.find('[data-test=next-term]')
+    expect(next.find('select').element.value).toBe('60')   // 처음에는 이번 회기의 학습시간
+    await next.find('select').setValue('120')
+    await next.findAll('button').find((b) => b.text() === '2회기 시작').trigger('click')
+    // 회기를 넘기는 저장은 여러 번 이어진다: 끝날 때까지 기다린다
+    await vi.waitFor(async () => expect((await listItems('회기A')).find((x) => x.formId === 'mentee_profile').draft)
+      .toMatchObject({ term: 2, currentRound: 1, stage: 'PLAN', duration: '120' }))
   })
 })
 

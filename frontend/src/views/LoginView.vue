@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import ConsentStep from '../components/ConsentStep.vue'
 import { auth, login } from '../stores/auth'
 
+// 로그인 화면. 멘토 계정 만들기(가입 전 동의 → 가입)와 비밀번호 찾기·재설정도 이 화면에서 mode를 바꿔 가며 한다.
 const router = useRouter()
 const token = String(useRoute().query.reset || '')   // 메일로 받은 재설정 주소로 들어왔다
 const mode = ref(token ? 'reset' : 'login')   // login → (멘토 계정 만들기) consent → signup. 비밀번호 찾기: forgot → (메일) → reset

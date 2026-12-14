@@ -52,7 +52,8 @@ class BM25Retriever:
                     s += self.idf[t] * f * (self.k1 + 1) / (f + self.k1 * (1 - self.b + self.b * dl / self.avgdl))
             scores.append(s)
         order = np.argsort(scores)[::-1][:k]
-        return [(self.chunks[i], float(scores[i])) for i in order]
+        # 낱말이 하나도 겹치지 않는 문서는 돌려주지 않는다: 하이브리드는 순위만 보고 합치므로 0점 문서가 끼면 무관한 자료가 근거 자리를 차지한다
+        return [(self.chunks[i], float(scores[i])) for i in order if scores[i] > 0]
 
 
 class VectorRetriever:
@@ -65,6 +66,7 @@ class VectorRetriever:
         self.chunks, self.embedder = chunks, embedder
         self.backend = backend or settings.vector_backend
         self.by_id = {c.id: c for c in chunks}
+        # 청크 내용과 임베딩 모델 이름의 해시: 문서나 모델이 바뀌면 색인을 새로 만든다
         self.index_key = hashlib.sha256(("\x1e".join(c.id + "\x1f" + c.text for c in chunks) + embedder.name).encode()).hexdigest()[:16]
         if self.backend == "pgvector":
             if store is None:
@@ -128,6 +130,8 @@ class GlossaryExpander:
 
 
 class ExpandingRetriever:
+    """안쪽 검색기에 질문을 넘기기 전에 용어집으로 확장한다."""
+
     def __init__(self, inner, expander: GlossaryExpander):
         self.inner, self.expander = inner, expander
         self.name = f"{inner.name}+glossary"

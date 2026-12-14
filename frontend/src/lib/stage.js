@@ -15,6 +15,7 @@ export function flow(profile) {
   return Number(profile?.term) > 1 ? STAGES.filter((s) => s.id !== 'PRE_CONTACT') : STAGES
 }
 
+/** 지금 단계에서 by만큼 옮긴 단계의 id. 처음과 끝을 넘지 않는다. 단계를 알 수 없으면 첫 단계에서 센다. */
 function step(profile, by) {
   const list = flow(profile)
   const i = list.findIndex((s) => s.id === profile.stage)

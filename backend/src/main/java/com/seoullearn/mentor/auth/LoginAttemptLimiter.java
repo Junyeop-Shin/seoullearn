@@ -20,6 +20,7 @@ public class LoginAttemptLimiter {
     static final int MAX_PER_ADDRESS = 20;
     static final Duration WINDOW = Duration.ofMinutes(10);
     static final Duration LOCK = Duration.ofMinutes(10);
+    // 기록이 이만큼 쌓이면 만료된 것을 치운다 (메모리가 끝없이 늘지 않게)
     private static final int MAX_ENTRIES = 10_000;
 
     private record Entry(int failures, Instant windowStart, Instant lockedUntil) {
@@ -77,6 +78,8 @@ public class LoginAttemptLimiter {
         return Duration.between(now, e.lockedUntil());
     }
 
+    // 접속 주소를 함께 묶는다: 남이 일부러 틀려서 다른 곳에서 접속한 본인까지 잠그지 못한다.
+    // 아이디는 소문자로 맞춘다: 대소문자를 바꿔 가며 제한을 피하지 못한다
     private static String accountKey(String username, String address) {
         return "u:" + String.valueOf(username).toLowerCase() + "|" + address;
     }

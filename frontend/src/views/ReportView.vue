@@ -167,7 +167,7 @@ async function run(name, fn) {
   }
 }
 
-// 저장은 AI를 쓰지 않는다. 서버가 개인정보를 가리고 넣지 않는 내용(정서·가정·건강)을 뺀 글을 칸에 다시 넣고 저장한다
+// 학습 진도 글에서 '출결:', '인강:', '과제:'로 시작하는 줄을 찾는다 (없으면 빈 글)
 const line = (text, label) => String(text || '').split('\n').map((l) => l.trim()).find((l) => l.startsWith(`${label}:`)) || ''
 // ---- 인증사진: 시작·종료 사진(온라인은 화면 캡처)의 이름을 바꿔 압축 파일로 내려받는다 (활동가이드: 회차마다 2장 제출 필수). 사진은 저장하지도 서버로 보내지도 않는다
 const PHOTO_SLOTS = [['start', '시작'], ['mid', '중간 (선택)'], ['end', '종료']]
@@ -188,6 +188,7 @@ async function downloadPhotos() {
   }
 }
 
+// 저장은 AI를 쓰지 않는다. 서버가 개인정보를 가리고 넣지 않는 내용(정서·가정·건강)을 뺀 글을 칸에 다시 넣고 저장한다
 const save = () => run('save', async () => {
   const sent = payload(tagged())
   const res = safe(await api.draft(FORM_ID, sent, { only: [], keep_lines: true, duration: profile.value?.duration }))

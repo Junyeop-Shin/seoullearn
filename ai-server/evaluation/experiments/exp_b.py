@@ -48,7 +48,7 @@ for corpus in ("v1", "v2"):
             report(f"4 RRF (BM25 가중치, pool, k)={p}", base, B.run(lambda q, b: fuse([b.vec.rank(q), b.bm.rank(q)], [1.0, p[0]], p[1], p[2])))
 
     if "notice" in ONLY and corpus == "v2":
-        sup = {d: m.get("supersedes") or [] for d, m in META.items() if m.get("supersedes") and m.get("status", "active") == "active"}
+        sup = {d: [t.partition(":")[0] for t in m.get("supersedes") or []] for d, m in META.items() if m.get("supersedes") and m.get("status", "active") == "active"}
         rel = {d: m.get("related") or [] for d, m in META.items() if m.get("doc_type") == "notice" and m.get("status", "active") == "active"}
         print("대체 관계:", sup)
         sq = [r["id"] for r in base if any(ev.partition(":")[0] in sup for ev in r["gold"]["evidence"])]

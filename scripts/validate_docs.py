@@ -6,6 +6,10 @@
 - type 값, 매뉴얼 청크 페이지가 문서 pages 범위 안에 있는지
 - related / supersedes가 존재하는 doc_id를 가리키는지
 - doc_id 중복
+- glossary.csv 헤더
+
+  python scripts/validate_docs.py [저장소 경로]
+오류가 있으면 종료 코드 1. LLM 호출 없음.
 """
 import csv
 import re
@@ -21,6 +25,7 @@ REQUIRED = {
 }
 TYPES = {"공통", "온라인", "오프라인"}
 MARK = re.compile(r"^<!-- page: (?P<page>[^|]+?) \| type: (?P<type>\S+) -->$")
+SCOPE = re.compile(r"^<!-- scope: \S.* -->$")   # 절의 적용 범위 (선택). page/type 주석 바로 아랫줄
 
 
 def front_matter(text):
@@ -62,6 +67,9 @@ def main():
         docs[fm["doc_id"]] = fm
         lines = body.splitlines()
         for i, line in enumerate(lines):
+            # 자리가 틀린 적용 범위 주석은 서버가 본문으로 읽는다 (표시는 말없이 사라진다)
+            if line.lstrip().startswith("<!-- scope") and not (i and MARK.match(lines[i - 1]) and SCOPE.match(line)):
+                errors.append(f"{f.name}: 적용 범위는 page/type 주석 바로 아랫줄에 '<!-- scope: 내용 -->'으로 적는다 ({line[:40]})")
             if not line.startswith("## "):
                 continue
             chunks += 1
@@ -80,8 +88,18 @@ def main():
     for did, fm in docs.items():
         for key in ("related", "supersedes"):
             for ref in fm.get(key) or []:
-                if ref not in docs:
+                target, _, page = ref.partition(":")   # supersedes는 'doc_id:쪽'으로 그 쪽만 가리킬 수 있다
+                if target not in docs:
                     errors.append(f"{did}: {key}가 없는 문서를 가리킴 {ref}")
+                elif page:
+                    # 쪽을 잘못 적으면 서버가 문서를 읽다 멈추거나(숫자가 아닌 표기), 알림이 말없이 사라진다(문서에 없는 쪽)
+                    m = re.fullmatch(r"(\d+)(?:-(\d+))?", page)
+                    if key != "supersedes" or not m:
+                        errors.append(f"{did}: {key}의 쪽 표기가 잘못됨 {ref}")
+                    elif docs[target].get("pages"):
+                        lo, hi = page_range(docs[target]["pages"])
+                        if int(m[1]) < lo or int(m[2] or m[1]) > hi:
+                            errors.append(f"{did}: {key}의 쪽이 대상 문서의 범위 {docs[target]['pages']} 밖 {ref}")
     with open(DATA / "glossary.csv", encoding="utf-8") as g:
         rows = list(csv.DictReader(g))
     if not rows or set(rows[0]) != {"user_term", "official_term", "note"}:

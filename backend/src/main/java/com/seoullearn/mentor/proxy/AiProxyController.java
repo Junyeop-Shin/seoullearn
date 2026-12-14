@@ -36,6 +36,7 @@ public class AiProxyController {
                 .connectTimeout(props.connectTimeout()).build();
     }
 
+    /** 매뉴얼 Q&A(/qa)와 의도 분류 라우터(/chat). */
     @PostMapping({"/api/qa", "/api/chat"})
     public ResponseEntity<byte[]> post(HttpServletRequest request, @RequestBody(required = false) byte[] body)
             throws InterruptedException {
@@ -49,6 +50,7 @@ public class AiProxyController {
         return forward(request, body);
     }
 
+    /** /api를 뗀 경로로 ai-server를 부른다. ai-server의 상태 코드와 본문은 오류일 때도 그대로 돌려준다. */
     private ResponseEntity<byte[]> forward(HttpServletRequest request, byte[] body) throws InterruptedException {
         String path = request.getRequestURI().substring(PREFIX.length());
         if (path.contains("..")) {

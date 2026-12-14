@@ -14,8 +14,11 @@ from .. import guard, prompts
 from ..llm import ChatLLM, LLMUnavailableError
 from . import checks
 
+# 학습 속도별 배율. 그 회차까지 들을 누적 강 수에 곱한다 (주당 강 수나 목표 강 수를 주면 쓰지 않는다)
 PACE = {"느림": 0.8, "보통": 1.0, "빠름": 1.25}
+# 한 회차에 넣는 강 수의 상한. 멘토가 주당 강 수나 목표 강 수를 정하면 그 양에 맞춘다
 MAX_PER_SESSION = 3
+# LLM 없이 쓰는 상담 문장. 회차 순번에 따라 돌아가며 쓴다
 COUNSEL = ["학습 계획 점검", "인강 수강 습관 점검", "과제·오답 정리 방법 상담", "학습 고민 상담"]
 
 
@@ -68,6 +71,7 @@ def allocate(lectures: list[dict], done: int = 0, sessions: int = 16, pace: str 
         if per_week:
             want = per_week
         else:
+            # 이 회차까지 들어야 할 누적 강 수에서 이미 넣은 수를 뺀다: 남는 강이 한 회차에 몰리지 않고 고르게 퍼진다
             upto = min(total, round((j + 1) * total / t * (1.0 if target else PACE[pace]))) if t else 0
             want = upto - given
             if s["vacation"] and given + want < total and not target:
@@ -91,6 +95,7 @@ def allocate(lectures: list[dict], done: int = 0, sessions: int = 16, pace: str 
 def online_line(s: dict) -> str:
     """'온라인 강의' 줄. 배분 결과만으로 만든다."""
     if s["lectures"]:
+        # 제목이 이미 'N강'으로 시작하면 번호를 겹쳐 붙이지 않는다
         return ", ".join(f"{x['no']}강 {x['title']}" if x.get("no") is not None and not re.match(r"^\s*\d+강", str(x["title"]))
                          else str(x["title"])
                          for x in s["lectures"])
@@ -98,6 +103,7 @@ def online_line(s: dict) -> str:
 
 
 def _fallback(s: dict, k: int) -> dict:
+    """LLM 없이 쓰는 회차별 규칙 문장 {mentoring, counsel}. k는 상담 문장을 돌려 쓰는 순번이다."""
     titles = ", ".join(str(x["title"]) for x in s["lectures"])
     mentoring = {"진도": f"{titles} 개념 정리와 문제 풀이" if titles else "수강 범위 질의응답",
                  "복습": "앞 회차 내용 복습과 오답 풀이", "시험기간": "시험 대비 질의응답과 오답 풀이",

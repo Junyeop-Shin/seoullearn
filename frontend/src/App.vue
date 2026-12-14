@@ -12,6 +12,7 @@ import { toast, toasts } from './lib/toast'
 import { auth, logout } from './stores/auth'
 import { vaultChanges } from './stores/vault'
 
+// 앱 틀: 메뉴(진행 중인 멘티, 도구, 설정)와 본문, 그리고 어느 화면에서나 뜨는 알림·이름 가림 안내·체크리스트 팝업.
 const router = useRouter()
 const route = useRoute()
 const open = ref(false)

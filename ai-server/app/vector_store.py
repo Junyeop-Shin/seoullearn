@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS {TABLE} (
 
 
 def vector_literal(v: np.ndarray) -> str:
+    """pgvector에 넘기는 글자 표기: [0.1,0.2,…]."""
     return "[" + ",".join(f"{float(x):.8f}" for x in v) + "]"
 
 

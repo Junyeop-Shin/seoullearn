@@ -4,6 +4,8 @@ import { api } from '../api/client'
 import AnswerCard from '../components/AnswerCard.vue'
 import { busy, clearChat, error, messages } from '../stores/chat'
 
+// 매뉴얼 질문: 활동가이드와 공지에서 답을 찾아 주는 대화 화면.
+// 대화는 화면이 아니라 stores/chat에 둔다: 다른 화면에 다녀와도 남고, 저장소에도 서버에도 남기지 않는다.
 const text = ref('')
 const bottom = ref(null)
 const EXAMPLES = ['멘티가 20분 늦게 왔는데 어떻게 처리하나요?', '활동보고서는 언제까지 내야 해요?', '오프라인 장소는 어떻게 잡아요?', '온라인 멘토링은 시간당 얼마 받아요?']

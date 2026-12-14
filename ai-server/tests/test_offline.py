@@ -176,13 +176,77 @@ class CorpusTest(unittest.TestCase):
                 return json.dumps({"answerable": "yes", "answer": "답", "citations": self.nums, "route": None})
 
         res = qa.answer("시간확대 조건이 뭐예요?", Hits([old, notice]), Cites([1]))
-        self.assertEqual(res.sources, [{"cite": old.cite, "text": old.text}])
+        # 화면의 근거 이름표에는 문서 이름까지 적는다 (어느 활동의 규정인지 보이게). 모델에 주는 자료 머리말(cite)은 그대로다
+        self.assertEqual(res.sources, [{"cite": old.label, "text": old.text}])
+        self.assertIn(f"{old.title} > {old.heading}", old.label)
+        self.assertNotIn(old.title, old.cite)
+        # 옛 기준(활동가이드)과 그것을 바꾼 공지가 함께 검색되면, 활동가이드 자료에 어느 쪽이 지금 기준인지 적어 모델에 준다
+        self.assertIn(f"이 문서의 일부를 바꾼 공지가 [자료]에 있다: 「{notice.title}」", qa.build_context([old, notice]).split("[자료 2]")[0])
+        self.assertNotIn("바꾼 공지가 [자료]에 있다", qa.build_context([old]))
         self.assertEqual(res.changed_notices, [notice.title])
         # 그 공지를 함께 근거로 썼으면 따로 알리지 않는다
         self.assertEqual(qa.answer("시간확대 조건이 뭐예요?", Hits([old, notice]), Cites([1, 2])).changed_notices, [])
+        # 공지가 문서의 한 쪽만 바꿨으면(supersedes: [문서:쪽]) 그 쪽의 청크에만 알린다: 소개 문서의 학습사이트 표(3쪽)만 바뀌었고 4쪽은 그대로다
+        intro = {c.page: c.superseded_by for c in v2 if c.doc_id == "manual-2026-00"}
+        self.assertTrue(intro["3"] and not intro["4"], intro)
+        # 지난 공고를 근거로 쓴 답은 그 사실을 답변 첫머리에 밝히고, '다 답했다'로 두지 않는다 (모델이 빠뜨려도 규칙으로)
+        past = next(c for c in v2 if c.status == "expired")
+        res = qa.answer("장학금 있어요?", Hits([past, old]), Cites([1]))
+        self.assertTrue(res.answer.startswith("아래는 지난 공고(「") and res.answer.endswith("답"), res.answer)
+        self.assertEqual((res.answerable, res.route), ("partial", "운영사무국"))
+        self.assertEqual(qa.answer("장학금 있어요?", Hits([past, old]), Cites([2])).answer, "답")   # 지난 공고를 쓰지 않은 답은 그대로
+        # 효력 중인 자료와 섞어 인용했으면 '일부'라고만 밝히고 답변 가능 판단은 그대로 둔다
+        mixed = qa.answer("장학금 있어요?", Hits([past, old]), Cites([1, 2]))
+        self.assertTrue(mixed.answer.startswith("아래 답변의 일부는 지난 공고(「"), mixed.answer)
+        self.assertEqual((mixed.answerable, mixed.route), ("yes", None))
+
+        class Says(Cites):   # 모델이 스스로 '지난 공고'라고 썼거나 '없음'으로 답한 경우
+            def __init__(self, nums, answer, answerable="yes"):
+                super().__init__(nums)
+                self.answer, self.answerable = answer, answerable
+
+            def complete(self, system, user):
+                return json.dumps({"answerable": self.answerable, "answer": self.answer, "citations": self.nums, "route": None})
+
+        said = qa.answer("장학금 있어요?", Hits([past, old]), Says([1], "지난 공고 기준으로 100만 원입니다."))
+        self.assertEqual((said.answer, said.answerable, said.route), ("지난 공고 기준으로 100만 원입니다.", "partial", "운영사무국"))
+        none = qa.answer("장학금 있어요?", Hits([past, old]), Says([1], "자료에 없습니다.", "no"))
+        self.assertEqual(none.answer, "자료에 없습니다.")
 
 
 class RetrievalTest(unittest.TestCase):
+    def test_scope_note_goes_to_the_source_header_only(self):
+        # 절의 적용 범위: page/type 표시 아랫줄의 주석. 본문·검색·모델에 주는 자료에는 넣지 않고, 답이 그 절을 근거로 쓰면 화면에 보낼 근거에 붙인다
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / "manual"
+            d.mkdir()
+            (d / "a.md").write_text("---\ndoc_id: m-a\ntitle: 체험 활동\n---\n"
+                                    "## 혜택\n<!-- page: 1 | type: 공통 -->\n활동비를 지급한다.\n"
+                                    "## 결석\n<!-- page: 2 | type: 공통 -->\n<!-- scope: 무단결석에만 해당한다 -->\n기본수당만 지급된다.\n", encoding="utf-8")
+            (d / "b.md").write_text("---\ndoc_id: m-b\ntitle: 일반\n---\n## 규정\n<!-- page: 3 | type: 공통 -->\n내용\n", encoding="utf-8")
+            a1, a2, b1 = load_markdown("v1", data_dir=Path(tmp))
+        self.assertEqual((a1.scope, a2.scope, b1.scope), ("", "무단결석에만 해당한다", ""))
+        self.assertEqual(a2.text, "[체험 활동 > 결석]\n기본수당만 지급된다.")   # 본문에는 남기지 않는다
+        self.assertNotIn("무단결석에만", qa.build_context([a1, a2, b1]))
+
+        class Hits:
+            def search(self, query, k):
+                return [(a2, 1.0), (b1, 0.9), (a1, 0.8)]
+
+        class Cites:
+            name = "fake"
+
+            def complete(self, system, user):
+                return json.dumps({"answerable": "yes", "answer": "답", "citations": [1, 2], "route": None})
+
+        res = qa.answer("결석하면 활동비는 어떻게 되나요?", Hits(), Cites())
+        self.assertEqual(res.sources, [{"cite": a2.label, "text": a2.text, "scope": "무단결석에만 해당한다"}, {"cite": b1.label, "text": b1.text}])
+
+    def test_bm25_returns_nothing_when_no_word_matches(self):
+        r = BM25Retriever(load_markdown("v1"))
+        self.assertEqual(r.search("zzqq xxyy", 5), [])
+        self.assertTrue(all(score > 0 for _, score in r.search("지각 처리 어떻게 해요?", 20)))
+
     def test_bm25_finds_late_rule(self):
         r = BM25Retriever(load_markdown("v1"))
         top = [c.doc_id for c, _ in r.search("지각 처리 어떻게 해요?", 5)]
@@ -399,6 +463,22 @@ class LLMCacheTest(unittest.TestCase):
             with self.assertRaises(LLMUnavailableError):
                 LangChainLLM("fake", "fake").complete("s", "질문")
 
+    def test_cache_only_never_calls_the_provider(self):
+        # 저장된 응답만 쓰는 모델: 있으면 돌려주고, 없으면 CacheMiss (제공사 클라이언트를 만들지 않는다)
+        from app.llm import CacheMiss, CacheOnlyLLM, DiskCache, get_eval_model
+
+        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch("app.llm.settings") as st, \
+                unittest.mock.patch("langchain.chat_models.init_chat_model") as init:
+            st.cache_dir, st.llm_provider, st.llm_model, st.judge_provider, st.judge_model = Path(tmp), "p", "m", "jp", "jm"
+            DiskCache(Path(tmp) / "llm_cache.jsonl").put(DiskCache.key("p:m", "s", "저장된 질문"), "저장된 답")
+            llm = get_eval_model("answer", cache_only=True)
+            self.assertIsInstance(llm, CacheOnlyLLM)
+            self.assertEqual(llm.complete("s", "저장된 질문"), "저장된 답")
+            with self.assertRaises(CacheMiss):
+                llm.complete("s", "없는 질문")
+            self.assertEqual(get_eval_model("judge", cache_only=True).name, "jp:jm")
+            init.assert_not_called()
+
     def test_no_cache_means_no_file(self):
         from app.llm import LangChainLLM
 
@@ -541,6 +621,12 @@ class RouterTest(unittest.TestCase):
         self.assertEqual(classify_by_rule("종합계획서 회차별 커리큘럼 짜 줘"), "plan")
         self.assertIsNone(classify_by_rule("활동보고서 좀 봐 줘"))  # 무엇을 원하는지 애매함
         self.assertIsNone(classify_by_rule("보고서랑 계획서 둘 다 써 줘"))
+        # 되묻는 꼴의 작성 요청('써 줄래', '써 줄 수 있어요?')을 물음표만 보고 매뉴얼 질문으로 보내지 않는다
+        self.assertEqual(classify_by_rule("다음 달 학습 계획 세워 줄래"), "plan")
+        self.assertIsNone(classify_by_rule("활동보고서 좀 써 줄 수 있어요?"))   # 요청인지 질문인지 섞임: LLM에 묻는다
+        # 해도 되는지, 해야 하는지를 묻는 말은 작성 낱말이 있어도 규정 질문이다
+        for q in ["활동보고서 다시 작성해도 되나요?", "활동보고서를 다듬어서 다시 내도 되나요?", "종합계획서를 새로 만들어서 올려야 하나요?"]:
+            self.assertEqual(classify_by_rule(q), "qa", q)
         # 완료보고서와 결과보고서는 화면이 따로 있어 활동보고서 안내로 보내지 않는다
         for q in ["완료보고서 초안 만들어 줘", "완료 보고서 써 줘", "성장활동 결과보고서 작성해 줘"]:
             self.assertEqual(classify_by_rule(q), "qa", q)

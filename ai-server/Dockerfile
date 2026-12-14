@@ -1,3 +1,5 @@
+# AI 서버(FastAPI) 이미지. 임베딩 모델은 이미지에 넣지 않고 처음 쓸 때 /hf-cache(docker compose의 볼륨)에 받는다.
+# PROJECT_ROOT=/project: data, forms, prompts 같은 저장소 폴더는 docker compose가 /project 아래에 연결한다.
 FROM python:3.12-slim
 
 WORKDIR /project/ai-server

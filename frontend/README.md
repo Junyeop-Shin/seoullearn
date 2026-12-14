@@ -21,7 +21,7 @@ Vue 3 화면. 모든 요청은 같은 출처의 `/api`(backend)로만 보낸다.
 | `/mentees/:alias/completion` | 완료보고서 | 화면을 열면 저장한 종합계획서와 활동보고서(또는 붙여 넣기)로 플랫폼의 네 칸 초안을 쓴다 |
 | `/mentees/:alias/handover` | 인계 요약 | 출석 패턴, 과제 수행, 학습 태도, 수강 강의·진도 네 가지만. 만든 요약은 저장해 두고 다시 연다 (멘티 설정에서 연다) |
 | `/schedule` | 오프라인 일정·장소 | 멘티를 고르면 다음달(또는 이번 달) 일정과 자치구 협약 장소(지도)가 나오고, 이음단에 보낼 문구를 만든다 (AI 미사용, 서버로 보내지 않음) |
-| `/` | 매뉴얼 질문 | 답변, 근거 카드, 문의처 카드(이음단이면 이음단 연락처로 가는 버튼), 문의 초안, 가린 개인정보 표시 |
+| `/` | 매뉴얼 질문 | 답변, 근거 카드(근거로 쓴 절에 적용 범위 표시가 있으면 이름표 아래에 '적용 범위: …' 한 줄), 문의처 카드(이음단이면 이음단 연락처로 가는 버튼), 문의 초안, 가린 개인정보 표시 |
 | `/ieumdan` | 이음단 연락처 | 자치구별 이음단 카카오톡 채널 바로가기. 내 멘티의 자치구를 위에 보여 준다 |
 | `/places` | 협약 장소 | 자치구별 장소 목록과 카카오맵 (지금은 임시로 넣은 스터디카페. 실제 협약 장소 아님) |
 | `/allowance` | 활동비 계산 | 저장한 활동보고서로 그 달의 멘티별 회차 수를 채워 한 달 추정 합계를 계산한다. 회차 수를 직접 넣어 계산할 수도 있다 (시간당 금액, 추정 합계, 가산금) |
@@ -62,7 +62,7 @@ src/components/ConsentStep.vue   가입 전 안내와 동의 (계정 정보는 �
 src/components/CopyBlock.vue     붙여 넣을 글 한 덩어리와 복사 버튼
 src/components/CurriculumEditor.vue   주차별 커리큘럼 표
 src/components/ReportSource.vue  완료보고서·인계 요약의 재료가 되는 활동보고서 (보관함, 또는 붙여 넣기)
-src/components/AnswerCard.vue    답변 카드 (답변 상태, 근거 원문 펼치기, 공지 변경 알림, 문의처, 문의 초안)
+src/components/AnswerCard.vue    답변 카드 (답변 상태, 근거 원문 펼치기, 근거 아래 '적용 범위' 줄, 공지 변경 알림, 문의처, 문의 초안)
 src/components/PlaceMap.vue      협약 장소 지도와 목록 (카카오맵)
 src/components/MenteePick.vue, MenteeHeader.vue, ExtensionCheck.vue, NavIcon.vue   멘티 고르기, 멘티 머리말, 시간확대 요건, 메뉴 아이콘
 src/templates/monthly_schedule.md     이음단에 보내는 일정·장소 문구 (이름이 들어가 브라우저에서 만든다)
@@ -113,6 +113,6 @@ cd frontend && npm install && npm run dev   # http://localhost:5173, /api는 bac
 cd frontend && npm test
 ```
 
-12개 파일, 103개다. 브라우저 없이 돈다(jsdom, 가짜 IndexedDB). vitest는 테스트에서 띄우지 않은 `.vue`의 템플릿 오류를 잡지 못하므로, 화면을 고친 뒤에는 `npm run build`까지 돌려 확인한다.
+12개 파일, 105개다. 브라우저 없이 돈다(jsdom, 가짜 IndexedDB). vitest는 테스트에서 띄우지 않은 `.vue`의 템플릿 오류를 잡지 못하므로, 화면을 고친 뒤에는 `npm run build`까지 돌려 확인한다.
 
 화면을 실제 브라우저(헤드리스 크롬)로 끝까지 눌러 보는 점검은 `scripts/e2e_demo.mjs`다. 실제 AI를 부르므로 꼭 필요할 때만 돌린다. 실행 방법은 그 파일의 머리 주석에 있다.

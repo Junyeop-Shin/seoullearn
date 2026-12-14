@@ -7,6 +7,10 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.Set;
 
+/**
+ * 가입·로그인·비밀번호 재설정 요청과 응답의 모양.
+ * 검증 문구(message)는 첫 번째 것이 화면에 그대로 보인다 (ApiExceptionHandler.invalid).
+ */
 public final class AuthDtos {
 
     private AuthDtos() {

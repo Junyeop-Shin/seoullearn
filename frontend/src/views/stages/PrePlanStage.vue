@@ -50,7 +50,7 @@ const SOURCE = {
   handover: { button: '인계받은 내용으로 초안 채우기', text: '이전 멘토에게 인계받은 내용(출석, 과제, 태도, 수강 진도)을 바탕으로 학생진단과 수강 목표의 초안을 채워 드립니다.' },
 }
 // AI가 바꾼 내용: 무엇이 새로 들어갔고 무엇이 어떻게 고쳐졌는지 보여 주고, 되돌릴 수 있게 한다
-const changes = ref(null)   // {mode, items: [{label, before, after}], undo: 되돌릴 값}
+const changes = ref(null)   // {items: [{label, before, after}], undo: 되돌릴 값}
 // 플랫폼은 특수문자에서 오류가 날 수 있어 학습목표의 머리말은 (1)~(4)로 쓴다
 const goalText = computed(() => composeSlots(GOAL_SLOTS, goal.parts, goal.rest, true))
 const diagText = computed(() => composeSlots(DIAG_SLOTS, diag.parts, diag.rest))
@@ -87,7 +87,7 @@ function applyText(target, slots, value, label, keepRest) {
 const inputs = () => ({ duration: String(props.profile.duration || '60'), weekday: weekday.value, start_datetime: start.value.replace('T', ' ') })
 
 onMounted(async () => {
-  loadCurriculum().then((d) => { curriculum.value = d })   // 주차별 예시와 '교과과정으로 채우기'에 쓴다
+  loadCurriculum().then((d) => { curriculum.value = d })   // 주차별 예시와 '교육과정 단원으로 채우기'에 쓴다
   const s = saved.value
   const done = []
   if (s) {
@@ -134,7 +134,7 @@ watch(start, async () => {
   } catch { /* 기본안을 못 받아도 적어 둔 글은 그대로다 */ }
 })
 
-// 교과과정으로 채우기: 강좌가 정해지기 전의 임시 커리큘럼. 학년·학기·과목의 교육과정 단원(자료 파일)을 주차에 나눈다.
+// 교육과정 단원으로 채우기: 강좌가 정해지기 전의 임시 커리큘럼. 학년·학기·과목의 교육과정 단원(자료 파일)을 주차에 나눈다.
 // 규칙만 쓰고(AI 미사용) 브라우저 안에서 계산하므로 학년과 과목이 서버로 나가지 않는다
 // 과목은 멘티의 신청 과목 그대로다 (신청 과목이 '기타'일 때만 고른다). 학년과 학기는 멘티의 학년과 1회차 날짜로 기본값을 잡되 바꿀 수 있다:
 // 기초가 부족하면 아래 학년이나 지난 학기 내용부터 계획할 수 있다

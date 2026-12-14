@@ -78,6 +78,7 @@ export async function saveItem({ id, alias, formId, title, sessionNo = null, inp
   return item
 }
 
+/** 보관함 항목을 최근에 저장한 것부터. alias를 주면 그 멘티 것만. */
 export async function listItems(alias) {
   const all = await tx('readonly', (s) => s.getAll())
   const items = alias ? all.filter((x) => x.alias === alias) : all

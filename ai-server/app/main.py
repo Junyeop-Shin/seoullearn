@@ -39,6 +39,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="서울런 멘토 업무 지원 AI 서버", version="0.1.0", lifespan=lifespan)
+# 리랭커는 기본 설정에 넣지 않는다: GPU 없는 서버에서 질문 하나에 10초쯤 걸리고 답변 지표는 오르지 않았다 (docs/rag_results.md)
 PIPELINE = os.getenv("QA_PIPELINE", "md_hybrid_glossary")
 CORPUS = os.getenv("QA_CORPUS", "v2")
 
@@ -135,6 +136,7 @@ def health():
 
 @app.post("/qa", response_model=QAResponse)
 def ask(req: QARequest):
+    """매뉴얼 질문에 답한다. 의도 분류 없이 바로 검색해 답한다."""
     try:
         # 아동 안전 신호가 있으면 검색기와 LLM을 만들지도 않는다 (DB나 키에 문제가 있어도 안내는 나가야 한다)
         safe = guard.check(req.question).safety
@@ -155,12 +157,14 @@ def ask(req: QARequest):
 
 @app.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest):
+    """화면의 질문 창이 부른다. 의도를 가려 매뉴얼 답변, 작성 화면 안내, 활동비 계산 가운데 하나를 돌려준다."""
     try:
         state = _graph().invoke({"message": req.message})
     except LLMUnavailableError:
         log.warning("chat len=%d llm_unavailable", len(req.message))
         raise HTTPException(status_code=503, detail="지금은 답변을 만들 수 없습니다. 잠시 후 다시 시도해 주세요.")
     result = dict(state["result"])
+    # 형식 오류로 답을 못 만든 질문은 라우터가 answerable을 비워 두므로 여기서 남지 않는다
     if state["intent"] == "qa":
         unanswered.record(req.message, result.get("answerable"), result.get("route"), bool(result.get("safety")))
     log.info("chat len=%d intent=%s method=%s pii=%s classify_error=%s error=%s",
@@ -195,9 +199,11 @@ class WeeklyPlanRequest(BaseModel):
     breaks: list[DateRange] = []
 
 
-# 아래 세 경로는 양식 엔진을 거치지 않는 전용 기능이다. /drafts/{form_id}보다 먼저 등록해야 한다.
+# 아래 전용 경로(pre_contact, course_outline, course_outline_image, weekly_plan, handover_summary)는 양식 엔진을 거치지 않는다.
+# 경로는 등록한 순서대로 맞춰 보므로 /drafts/{form_id}보다 먼저 등록해야 한다.
 @app.post("/drafts/pre_contact")
 def pre_contact(req: PreContactRequest):
+    """사전 연락 문구. 템플릿으로 만든다 (LLM 없음)."""
     res = forms.precontact.build(req.mode, req.subject)
     log.info("draft form=pre_contact mode=%s len=%d", res["mode"], len(res["sms"]["text"]))
     return res
@@ -205,6 +211,7 @@ def pre_contact(req: PreContactRequest):
 
 @app.post("/drafts/course_outline")
 def course_outline(req: OutlineRequest):
+    """붙여 넣은 강의 목차를 강 단위 목록으로 읽는다. 규칙으로 못 나눈 줄만 LLM에 묻는다."""
     try:
         res = forms.outline.parse(req.text, _draft_llm())
     except LLMUnavailableError:
@@ -221,6 +228,7 @@ class OutlineImageRequest(BaseModel):
 
 @app.post("/drafts/course_outline_image")
 def course_outline_image(req: OutlineImageRequest):
+    """강의 목록을 찍은 이미지 한 장을 글로 옮긴다. 멘토가 확인한 뒤 course_outline에 넣는다."""
     try:
         res = forms.outline.read_image(req.image, _draft_llm())
     except LLMUnavailableError:
@@ -235,6 +243,7 @@ def course_outline_image(req: OutlineImageRequest):
 
 @app.post("/drafts/weekly_plan")
 def weekly_plan(req: WeeklyPlanRequest):
+    """주차별 계획. 회차 배분은 규칙 함수가 하고 LLM은 문장만 쓴다."""
     if any(not isinstance(x.get("title"), str) for x in req.lectures):
         raise HTTPException(status_code=422, detail="제목이 없는 강의가 있습니다. [목차 불러오기]를 다시 눌러 주세요.")
     if req.done > len(req.lectures):
@@ -303,6 +312,7 @@ class HandoverRequest(BaseModel):
 
 @app.post("/drafts/handover_summary")
 def handover_summary(req: HandoverRequest):
+    """멘토 교체 인계 요약 초안. 활동보고서들에서 허용 목록의 항목만 뽑는다."""
     try:
         res = forms.handover.build(req.reports, _draft_llm())
     except LLMUnavailableError:

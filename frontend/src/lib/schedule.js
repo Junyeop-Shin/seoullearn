@@ -2,6 +2,7 @@
 export const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토']
 const pad = (n) => String(n).padStart(2, '0')
 const iso = (d) => `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`
+// 날짜 글(YYYY-MM-DD)은 UTC 자정으로 읽고 UTC로 계산한다: 브라우저의 시간대에 따라 날짜가 하루 밀리지 않는다
 const parse = (s) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || '')
   return m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))) : null
@@ -85,6 +86,7 @@ export function fillNames(text, { mentee = '', mentor = '', phone = '' } = {}) {
   return out
 }
 
+/** 오늘 날짜(YYYY-MM-DD). 위의 계산과 달리 이것만 브라우저의 시간대로 읽는다 (멘토가 보는 달력의 오늘). */
 export const todayText = () => {
   const d = new Date()
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`

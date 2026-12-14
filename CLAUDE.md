@@ -50,12 +50,15 @@
 - 브라우저 점검: scripts/e2e_demo.mjs (실행 방법은 파일 머리 주석. 실제 AI를 부르므로 꼭 필요할 때만 돌린다)
 - 데이터 검증: python scripts/validate_docs.py && python scripts/check_eval_set.py && python scripts/check_project_data.py
 - 평가: docker compose run --rm ai-server python -m evaluation.run_eval --config <설정> --corpus v1|v2 [--retrieval-only]
+  --retrieval-only는 검색만(호출 0회), --cache-only는 저장된 응답만으로 다시 잰다(호출 0회, 없는 문항은 --ids로 따로). 프롬프트를 건드리지 않는 변경은 --cache-only로 잰다.
 
 ## 평가 규칙
 - 채점 모델(JUDGE_MODEL)은 개선 전후 비교 내내 바꾸지 않는다.
 - 임베딩 모델을 바꾸면 벡터 결과를 모두 다시 잰다.
 - 용어집·프롬프트는 평가셋 홀수 번호로 고치고 짝수 번호로 확인한다. 평가셋 문항 문장을 용어집에 그대로 넣지 않는다.
 - 개선은 한 번에 하나씩 적용하고, 적용할 때마다 같은 평가셋으로 다시 잰다.
+- 모델에 주는 글(답변 프롬프트, 자료 머리말)을 바꾸면 그 글을 받는 모든 문항의 답이 다시 만들어져 겨냥하지 않은 답도 달라진다. 겨냥한 문항만 바뀌는 방법(용어집, 답변 뒤처리, 화면)을 먼저 본다.
+  절의 적용 범위(`<!-- scope: … -->`)는 그래서 화면의 근거 아래에만 보여 주고 모델에는 주지 않는다 (eval/reports/scope_errors.md).
 
 ## 코드 규칙
 - 사용자에게 보이는 문구는 한국어 존댓말.

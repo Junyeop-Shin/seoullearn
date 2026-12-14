@@ -1,14 +1,18 @@
 """평가 실행.
 
 예)
-  검색만 측정 (LLM 호출 없음, 무료 한도 안 씀)
+  검색만 측정 (LLM 호출 없음)
     python -m evaluation.run_eval --config md_hybrid --corpus v1 --retrieval-only
   답변까지 측정
     python -m evaluation.run_eval --config md_hybrid --corpus v1
   전체 흐름 점검 (가짜 LLM)
     python -m evaluation.run_eval --config md_bm25 --fake-llm --limit 5
+  저장된 응답만으로 다시 재기 (API 호출 0회. 프롬프트를 건드리지 않은 변경을 잴 때)
+    python -m evaluation.run_eval --config md_hybrid_glossary --corpus v2 --cache-only
+    응답이 없는 문항은 지표에서 빠지고 cache_miss에 적힌다. 그 문항만 --ids로 한 번 돌리면 채워진다.
 
-결과: eval/runs/<시각>_<config>_<corpus>.jsonl 과 .summary.json
+결과: eval/runs/<시각>_<config>[_<임베딩>]_<corpus>[_seedN][_retrieval].jsonl 과 .summary.json
+답변까지 재면 문항마다 답변 모델을 많아야 한 번 부른다 (아동 안전 신호 문항은 부르지 않는다. 채점은 evaluation.judge가 따로 한다).
 """
 from __future__ import annotations
 
@@ -58,6 +62,7 @@ class FakeLLM:
 
 
 def _embedder_name(r) -> str | None:
+    """검색기가 쓰는 임베딩 이름. 하이브리드·리랭크처럼 감싼 검색기는 안쪽까지 내려가 찾고, BM25만이면 None."""
     if hasattr(r, "embedder"):
         return r.embedder.name
     for child in [getattr(r, "inner", None), *getattr(r, "retrievers", [])]:
@@ -67,6 +72,7 @@ def _embedder_name(r) -> str | None:
 
 
 def load_items(path: Path, corpus: str, ids: set[str] | None, limit: int | None):
+    """(문항, 그 코퍼스 기준 정답)을 차례로 준다. v2 정답이 비어 있는 문항은 공지가 들어와도 답이 같은 것이라 v1 정답을 쓴다."""
     data = json.loads(path.read_text(encoding="utf-8"))["items"]
     if ids:
         data = [it for it in data if it["id"] in ids]
@@ -79,7 +85,8 @@ def load_items(path: Path, corpus: str, ids: set[str] | None, limit: int | None)
 
 def run(config: str, corpus: str, retrieval_only: bool = False, fake_llm: bool = False, limit: int | None = None,
         ids: set[str] | None = None, embedder=None, out_dir: Path | None = None, k: int | None = None,
-        note: str = "", reranker=None, vector_backend: str = "file", order_seed: int | None = None) -> tuple[Path, dict]:
+        note: str = "", reranker=None, vector_backend: str = "file", order_seed: int | None = None,
+        cache_only: bool = False) -> tuple[Path, dict]:
     k = k or settings.top_k
     # 평가는 DB 없이 돌도록 기본이 file 방식이다
     retriever, chunks = build_retriever(config, corpus, embedder=embedder, reranker=reranker, vector_backend=vector_backend)
@@ -87,7 +94,8 @@ def run(config: str, corpus: str, retrieval_only: bool = False, fake_llm: bool =
         retriever = ShuffledRetriever(retriever, order_seed)
     by_id = {c.id: c for c in chunks}
     superseding_docs = {c.doc_id for c in chunks if c.supersedes}  # 매뉴얼 내용을 대체한 공지
-    llm = None if retrieval_only else (FakeLLM() if fake_llm else get_eval_model("answer"))
+    llm = None if retrieval_only else (FakeLLM() if fake_llm else get_eval_model("answer", cache_only=cache_only))
+    missed = []   # --cache-only에서 저장된 응답이 없던 문항
     out_dir = out_dir or settings.root / "eval" / "runs"
     out_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -107,6 +115,9 @@ def run(config: str, corpus: str, retrieval_only: bool = False, fake_llm: bool =
             rec["retrieved"] = [c.id for c in hits]
         else:
             res = qa.answer(it["question"], retriever, llm, k)
+            if cache_only and (res.error or "").startswith("CacheMiss"):
+                missed.append(it["id"])
+                continue
             hits = [by_id[i] for i in res.retrieved]
             rec["retrieved"] = res.retrieved
             rec["pred"] = res.to_dict()
@@ -126,6 +137,8 @@ def run(config: str, corpus: str, retrieval_only: bool = False, fake_llm: bool =
         "reranker": getattr(getattr(retriever, "reranker", None), "name", None),
         "chunks": len(chunks), "created": stamp, "note": note, "order_seed": order_seed or 0, **summarize(records, k),
     }
+    if cache_only:
+        summary["cache_miss"] = missed
     out.with_suffix(".summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     return out, summary
 
@@ -136,6 +149,7 @@ def main():
     p.add_argument("--corpus", default="v1", choices=["v1", "v2"])
     p.add_argument("--retrieval-only", action="store_true")
     p.add_argument("--fake-llm", action="store_true")
+    p.add_argument("--cache-only", action="store_true", help="저장된 응답만 쓴다 (API 호출 0회). 없는 문항은 cache_miss에 적는다")
     p.add_argument("--limit", type=int)
     p.add_argument("--ids", help="쉼표로 구분한 문항 ID (예: Q023,Q024)")
     p.add_argument("--k", type=int)
@@ -153,7 +167,7 @@ def main():
     out, s = run(a.config, a.corpus, a.retrieval_only, a.fake_llm, a.limit, set(a.ids.split(",")) if a.ids else None,
                  embedder=embedder, k=a.k, note=a.note,
                  reranker=get_reranker(a.reranker_model) if a.reranker_model else None,
-                 vector_backend=a.vector_backend, order_seed=a.order_seed)
+                 vector_backend=a.vector_backend, order_seed=a.order_seed, cache_only=a.cache_only)
     print(json.dumps({k: v for k, v in s.items() if k != "by_category"}, ensure_ascii=False, indent=2))
     print(f"저장: {out}  ({time.time() - t0:.0f}초)")
 

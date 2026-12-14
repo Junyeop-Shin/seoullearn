@@ -12,6 +12,7 @@ CHANGE_WORDS = re.compile(r"바뀌|바뀐|변경되|변경됐|개정|종료되|�
 
 
 def notes_change(answer: str) -> bool:
+    """답변에 '바뀌었다'는 뜻의 표현이 있는지 (change_noted_rate에 쓴다)."""
     return bool(CHANGE_WORDS.search(answer or ""))
 
 
@@ -21,6 +22,7 @@ def evidence_match(chunk: Chunk, evidence: str) -> bool:
     if chunk.doc_id != doc_id:
         return False
     g, c = parse_page_range(page), parse_page_range(chunk.page)
+    # 공지처럼 쪽이 없는 근거나 청크는 문서만 같으면 맞은 것으로 본다
     if g is None or c is None:
         return True
     return not (c[1] < g[0] or g[1] < c[0])
@@ -40,6 +42,7 @@ def _pct(n, d):
 
 
 def summarize(records: list[dict], k: int) -> dict:
+    """실행 기록을 지표로 모은다. 답변(pred)이 없으면 검색 지표만, 채점(judge)이 붙어 있으면 채점 지표까지 낸다."""
     s: dict = {"n": len(records)}
 
     # 검색: 근거가 있는 문항만

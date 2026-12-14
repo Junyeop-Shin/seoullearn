@@ -164,6 +164,11 @@ class HandoverTest(unittest.TestCase):
         self.assertEqual(set(r["summary"].values()), {""})     # 형식이 틀리면 지어내지 않고 비운다
         self.assertEqual(len(r["errors"]), 4)
         self.assertEqual(handover.build([], EchoLLM())["summary"]["attitude"], "")
+        # summary가 글이 아니어도(빈 값, 목록, 묶음) 서버 오류가 아니다: 칸을 비우고 직접 쓰라고 알린다
+        for bad in (None, ["정시에 출석함."], {"글": "정시에 출석함."}, 3):
+            r = handover.build(self.reports, EchoLLM(overrides={"summary": bad}))
+            self.assertEqual(set(r["summary"].values()), {""}, bad)
+            self.assertEqual((len(r["errors"]), sum("만들지 못했습니다" in w for w in r["warnings"])), (4, 4), bad)
 
     def test_last_lecture_is_computed_by_rule(self):
         self.assertEqual(handover.last_lecture(self.reports), {"마지막으로 수강한 강": "8강", "다음 시작": "9강"})
@@ -194,11 +199,11 @@ class HandoverTest(unittest.TestCase):
                    "밀크T 중3 영어 문법 약 10강까지 수강함", "영어 독해 좋아함"):
             self.assertEqual(handover.second_check(ok, "homework_pattern"), (ok, []), ok)
 
-    def test_weak_units_flag_default_off(self):
-        self.assertFalse(handover.include_weak_units())
+    def test_only_the_four_allowed_items(self):
+        # 취약 단원은 학업 수준이라 넣지 않는다: 환경 변수로 켜던 스위치도 없앴다
         with unittest.mock.patch.dict("os.environ", {"HANDOVER_INCLUDE_WEAK_UNITS": "true"}):
             r = handover.build(self.reports, EchoLLM())
-            self.assertIn("weak_units", r["summary"])
+        self.assertEqual(set(r["summary"]), {"attendance_pattern", "homework_pattern", "attitude", "course_progress"})
 
     def test_result_feeds_plan_initial(self):
         r = handover.build(self.reports, EchoLLM(overrides={"summary": "대체로 정시에 출석함."}))

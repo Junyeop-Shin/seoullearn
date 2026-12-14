@@ -33,6 +33,7 @@ watch([() => props.rounds, () => props.start, () => props.modelValue.length], ()
 function set(i, key, value) {
   emit('update:modelValue', props.modelValue.map((r, k) => (k === i ? { ...r, [key]: value } : r)))
 }
+/** 일시 칸을 고칠 때 쓴다: 고친 회차로 표시해 두어, 1회차 일시가 바뀌어도 이 회차의 일시는 다시 계산하지 않는다. */
 function setWhen(i, key, value) {
   emit('update:modelValue', props.modelValue.map((r, k) => (k === i ? { ...r, [key]: value, edited: true } : r)))
 }

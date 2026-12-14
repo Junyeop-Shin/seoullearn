@@ -1,9 +1,10 @@
 """LLM 채점. 예측 답변을 평가셋 정답과 비교해 0~2점을 매긴다.
 
 채점 모델(JUDGE_MODEL)은 개선 전후를 비교하는 동안 바꾸지 않는다.
-일부는 사람이 직접 채점해 이 점수가 믿을 만한지 확인한다 (eval/human_check.csv).
+이 점수가 믿을 만한지는 일부를 사람이 직접 채점해 확인해야 한다 (eval/human_check.csv에 두기로 했고, 아직 만들지 않았다).
 
   python -m evaluation.judge eval/runs/<결과>.jsonl
+  python -m evaluation.judge eval/runs/<결과>.jsonl --cache-only   (저장된 채점만 쓴다. API 호출 0회)
 """
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ import json
 import sys
 from pathlib import Path
 
-from app.llm import get_eval_model
+from app.llm import CacheMiss, get_eval_model
 
 from .metrics import summarize
 
@@ -44,13 +45,18 @@ def judge_record(llm, r: dict) -> dict:
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("run_file", type=Path)
+    p.add_argument("--cache-only", action="store_true", help="저장된 채점만 쓴다 (API 호출 0회). 없는 문항은 채점하지 않고 알린다")
     a = p.parse_args()
-    llm = get_eval_model("judge")
+    llm = get_eval_model("judge", cache_only=a.cache_only)
     lines = [json.loads(x) for x in a.run_file.read_text(encoding="utf-8").splitlines() if x.strip()]
+    missed = []
     for n, r in enumerate(lines, 1):
         if r.get("pred") and not r.get("judge"):
-            r["judge"] = judge_record(llm, r)
-            r["judge"]["model"] = llm.name
+            try:
+                r["judge"] = judge_record(llm, r)
+                r["judge"]["model"] = llm.name
+            except CacheMiss:
+                missed.append(r["id"])
         print(f"\r{n}/{len(lines)}", end="", file=sys.stderr, flush=True)
     print(file=sys.stderr)
     out = a.run_file.with_name(a.run_file.stem + "_judged.jsonl")
@@ -59,6 +65,10 @@ def main():
     summary = json.loads(summary_path.read_text(encoding="utf-8")) if summary_path.exists() else {}
     summary.update(summarize(lines, summary.get("k", 5)))
     summary["judge_model"] = llm.name
+    summary.pop("judge_cache_miss", None)   # 앞선 --cache-only 실행의 요약을 이어받았을 수 있다
+    if a.cache_only:
+        summary["judge_cache_miss"] = missed
+        print(f"채점이 저장돼 있지 않은 문항 {len(missed)}개: {','.join(missed)}")
     out.with_suffix(".summary.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding="utf-8")
     print(json.dumps(summary.get("judge"), ensure_ascii=False))
     print(f"저장: {out}")

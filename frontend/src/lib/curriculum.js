@@ -1,4 +1,4 @@
-// 교과과정으로 채우기: 학년·학기·과목의 교육과정 단원(public/data/curriculum.json)을 주차에 나눈다.
+// 교육과정 단원으로 채우기: 학년·학기·과목의 교육과정 단원(public/data/curriculum.json)을 주차에 나눈다.
 // 규칙만 쓴다 (AI 미사용). 자료를 브라우저에서 읽고 계산하므로 멘티의 학년과 과목이 서버로 나가지 않는다.
 // 자료는 2026학년도 기준이고 출처는 그 파일의 sources에 있다. 학년도가 바뀌면 파일을 갱신한다.
 import { platformSafe } from './plan'

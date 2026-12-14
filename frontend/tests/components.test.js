@@ -10,7 +10,7 @@ const stubs = { 'router-link': { template: '<a><slot /></a>' } }
 
 describe('AnswerCard', () => {
   it('근거와 문의처를 카드로, 이음단이면 자치구별 채널을 볼 수 있는 이음단 연락처로 안내한다', () => {
-    const res = { intent: 'qa', answer: '이음단과 협의해 주세요.', citations: ['활동가이드 p.37 출결 규정'], route: '이음단',
+    const res = { intent: 'qa', answer: '이음단과 협의해 주세요.', citations: ['활동가이드 p.37 멘토링 활동 규칙 > 멘토링 회기별 출결 규정'], route: '이음단',
       route_info: '소속 자치구 이음단 (자치구별 카카오톡 채널)', pii_masked: ['학교명'],
       inquiry_draft: '안녕하세요, 서울런 멘토입니다.', inquiry_contact: '소속 자치구 이음단 (자치구별 카카오톡 채널)' }
     const w = mount(AnswerCard, { props: { res }, global: { stubs } })
@@ -28,6 +28,15 @@ describe('AnswerCard', () => {
     const w2 = mount(AnswerCard, { props: { res: { ...base, route: null } }, global: { stubs } })
     expect(w2.find('[data-test="route"]').exists()).toBe(false)
     expect(w2.find('[data-test="pii"]').exists()).toBe(false)
+  })
+
+  it('근거로 쓴 자료에 적용 범위가 있으면 그 근거의 이름표 아래에 보여 준다', () => {
+    const scope = '친화·성장활동을 승인받아 진행한 경우의 활동비와 혜택에만 해당합니다.'
+    const res = { intent: 'qa', answer: '봉사시간 인정은 불가합니다.', pii_masked: [],
+      sources: [{ cite: '활동가이드 p.57 친화·성장 활동 프로그램 > 활동 혜택', text: '본문', scope }, { cite: '활동가이드 p.46 활동비 지급 기준 > 활동수당 지급 기준', text: '본문' }] }
+    const cards = mount(AnswerCard, { props: { res }, global: { stubs } }).findAll('[data-test="citations"] details')
+    expect(cards[0].find('summary [data-test="scope"]').text()).toBe(`적용 범위: ${scope}`)   // 펼치지 않아도 보인다
+    expect(cards[1].find('[data-test="scope"]').exists()).toBe(false)
   })
 
   it('보고서 작성 요청이면 화면 이동 버튼과 입력 항목을 보여준다', () => {

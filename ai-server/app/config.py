@@ -27,8 +27,8 @@ class Settings:
     llm_model: str = os.getenv("LLM_MODEL", "gpt-4.1-mini-2025-04-14")
 
     # 평가 채점 LLM. 개선 전후를 비교하는 동안에는 바꾸지 않는다.
-    judge_provider: str = os.getenv("JUDGE_PROVIDER", "google_genai")
-    judge_model: str = os.getenv("JUDGE_MODEL", "gemini-3.8-flash")
+    judge_provider: str = os.getenv("JUDGE_PROVIDER", "openai")   # 기본값은 평가에 써 온 모델이다: .env에 값이 빠져도 채점 모델이 바뀌지 않게
+    judge_model: str = os.getenv("JUDGE_MODEL", "gpt-5.4-mini-2026-03-17")
 
     # 임베딩. local = sentence-transformers 로컬 모델 (기본, 바꾸면 재색인 필요)
     #         gemini = Gemini 임베딩 API / hash = 문자 n-gram 해시 (오프라인 테스트용)

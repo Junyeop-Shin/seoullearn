@@ -28,6 +28,7 @@ public class UnansweredController {
         this.repository = repository;
     }
 
+    /** 최근 날짜부터 1000건까지. */
     @GetMapping
     public List<Row> list() {
         return repository.findTop1000ByOrderByCreatedOnDescIdDesc().stream()
@@ -63,7 +64,7 @@ public class UnansweredController {
         return "partial".equals(answerable) ? "일부만 답함" : "답 없음";
     }
 
-    /** CSV 칸: 따옴표로 감싸고, 엑셀이 수식으로 읽을 수 있는 첫 글자(= + - @)는 작은따옴표로 막는다. */
+    /** CSV 칸: 따옴표로 감싸고, 엑셀이 수식으로 읽을 수 있는 첫 글자(= + - @, 탭, 캐리지 리턴)는 작은따옴표로 막는다. */
     static String cell(String value) {
         String v = value == null ? "" : value;
         if (!v.isEmpty() && "=+-@\t\r".indexOf(v.charAt(0)) >= 0) {

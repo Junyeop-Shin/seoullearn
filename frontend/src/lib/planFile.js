@@ -74,11 +74,13 @@ function fillDocx(xml, data) {
     else if (label === '멘티' && tcs.length >= 4) { setDocxCell(tcs[1], [data.mentee]); setDocxCell(tcs[3], [data.mentor]); found += 1 }
     else if (cells[label]) { setDocxCell(tcs.at(-1), cells[label]); found += 1 }
   }
+  // 채울 칸은 여덟이다 (커리큘럼, 멘티·멘토 줄, 칸 이름으로 찾는 여섯 칸). 하나라도 못 찾으면 다른 서식으로 보고 멈춘다 (hwpx도 같다)
   if (found < 8) throw new Error('종합계획서② 서식을 채우지 못했습니다. 이 도구의 관리자에게 알려 주세요.')
   return serialize(doc, xml)
 }
 
 // ---- hwpx: hp:tbl > hp:tr > hp:tc > hp:subList > hp:p > hp:run > hp:t. 세로로 합친 칸은 첫 줄에만 있고 rowSpan으로 높이를 잡는다
+/** black: 글자 모양 번호 → 같은 크기의 검은 글자 모양 번호. smaller: 둘째 줄부터 쓸 2pt 작은 글자 모양 번호 (주지 않으면 줄이지 않는다) */
 function setHwpxCell(tc, lines, black, smaller) {
   const sub = kids(tc, 'hp:subList')[0]
   const ps = sub ? kids(sub, 'hp:p') : []

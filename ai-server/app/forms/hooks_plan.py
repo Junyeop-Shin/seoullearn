@@ -8,6 +8,7 @@ from .engine import Context, DraftResult, Hooks, load_form, register
 from .handover import second_check
 
 WEEKDAYS = ["월", "화", "수", "목", "금", "토", "일"]
+# 종합계획서①에서 멘토가 학생진단을 직접 적지 않았을 때 진단 끝에 붙이는 문구 (서식 예시의 표현: forms/plan_initial.json)
 LATER = "1회차에 자세한 상담 예정"
 # 서식의 작성 예시를 기본안으로 쓴다. 멘티와 협의한 내용으로 고치게 안내한다
 DEFAULT_RULES = ["멘토링 시간 준수하기", "일정 변경은 최소 3일 전에 논의하기", "인강은 계획대로 규칙적으로 수강하고 인증 사진 보내기",
@@ -61,6 +62,7 @@ def _memo(ctx: Context, key: str) -> str:
 
 
 def _curriculum(ctx: Context, fmt: str) -> list[str] | None:
+    """커리큘럼 줄. fmt가 'file'이면 서식 파일(②)의 표기, 아니면 플랫폼 입력(①)의 표기로 쓴다. 재료가 없으면 None."""
     lines = ctx.extra.get("_curriculum_lines")
     if lines:   # 화면에서 주차별로 적은 커리큘럼은 그대로 쓴다
         return lines
@@ -77,6 +79,7 @@ def _curriculum(ctx: Context, fmt: str) -> list[str] | None:
 
 
 class _PlanBase(Hooks):
+    """①·② 공통 처리: 인계 요약은 허용 항목만, 정서·가정·건강 문장 거르기, 화면이 만든 커리큘럼 줄 받기."""
     def _common_prepare(self, ctx: Context) -> None:
         ctx.extra["handover"], dropped = allowed_handover(ctx.extra.get("handover"))
         if dropped:
@@ -146,6 +149,7 @@ class PlanInitialHooks(_PlanBase):
         if f["key"] == "rules":
             return "\n".join(DEFAULT_RULES)
         if f["key"] == "curriculum":
+            # _curriculum이 weekly_plan에서 읽으므로 잠깐 되돌려 놓았다가 다시 뺀다 (LLM이 볼 참고 입력에 남지 않게)
             ctx.extra["weekly_plan"] = ctx.extra.get("_plan_sessions")
             lines = _curriculum(ctx, "platform")
             ctx.extra.pop("weekly_plan", None)

@@ -1,6 +1,6 @@
-"""완료보고서 특수 처리: 활동보고서 16건 → 수행 리스트(규칙), 멘토링 내용·성취도(LLM 초안).
+"""완료보고서 특수 처리: 활동보고서 16건(시간확대는 8건) → 수행 리스트(규칙), 멘토링 내용·성취도(LLM 초안).
 
-감성케어 상담 칸은 활동보고서에서 가져오지 않는다. 멘토가 직접 쓴 내용만 다듬는다.
+감성케어 상담 칸은 활동보고서에서 가져오지 않는다. 멘토가 직접 쓴 내용이 입력으로 올 때만 그 글을 다듬고, 비어 있으면 초안도 비워 둔다.
 """
 from __future__ import annotations
 
@@ -92,6 +92,7 @@ class CompletionReportHooks(Hooks):
             ctx.warn(f"활동보고서가 {len(reports)}건입니다. 완료보고서는 {total}회차를 마친 뒤 작성합니다.")
 
     def derive(self, f: dict, ctx: Context):
+        """과목(가장 많이 적힌 것), 수행 리스트, 학습목표(종합계획서에서 가져온 것)를 규칙으로 채운다."""
         reports = ctx.extra["_reports"]
         if f["key"] == "subject":
             subjects = Counter(str(r.get("subject") or "").strip() for r in reports if r.get("subject"))

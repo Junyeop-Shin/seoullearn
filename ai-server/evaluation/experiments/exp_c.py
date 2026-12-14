@@ -4,7 +4,7 @@ from common import *  # noqa
 from app import allowance
 
 META = doc_meta()
-SUP = {d: m["supersedes"] for d, m in META.items() if m.get("supersedes") and m.get("status", "active") == "active"}
+SUP = {d: [t.partition(":")[0] for t in m["supersedes"]] for d, m in META.items() if m.get("supersedes") and m.get("status", "active") == "active"}
 B = Bench("v2")
 base = B.run()
 SQ = ["Q028", "Q051", "Q052", "Q053", "Q054", "Q055", "Q056", "Q057"]

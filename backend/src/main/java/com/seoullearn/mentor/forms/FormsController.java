@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+/** 로그인한 사용자에게 양식 스키마 JSON(forms/*.json)을 파일 그대로 내준다. */
 @RestController
 @RequestMapping("/api/forms")
 public class FormsController {

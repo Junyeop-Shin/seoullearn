@@ -3,7 +3,10 @@
 - 근거(evidence)가 실제 문서·청크 페이지를 가리키는지
 - 필수 필드, answerable/route 값
 - 유형별 분포 출력
-- eval/eval_set_review.xlsx 생성 (검수 칸 포함)
+- eval/eval_set_review.xlsx 생성 (검수 칸 포함, 오류가 없을 때만)
+
+  python scripts/check_eval_set.py [저장소 경로]
+오류가 있으면 종료 코드 1. LLM 호출 없음.
 """
 import json
 import re
@@ -14,6 +17,7 @@ from pathlib import Path
 ROOT = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parents[1]
 ANSWERABLE = {"yes", "partial", "no"}
 ROUTES = {None, "운영사무국", "운영사무국(즉시)", "이음단", "학습지원센터"}
+# 문서에서 청크 제목(##) 바로 아래에 붙는 `<!-- page: 22 | type: 공통 -->` 표시에서 쪽만 뽑는다
 MARK = re.compile(r"<!-- page: (?P<page>[^|]+?) \| type:")
 
 
@@ -39,6 +43,7 @@ def check_side(item, side, data, pages, errors):
         did, _, page = ev.partition(":")
         if did not in pages:
             errors.append(f"{item['id']} {side}: 없는 문서 {did}")
+        # v1 코퍼스는 매뉴얼(활동가이드)만이라 공지는 근거가 될 수 없다
         elif side == "v1" and did.startswith("notice"):
             errors.append(f"{item['id']} v1: 공지를 근거로 씀 {did}")
         elif page and page not in pages[did]:

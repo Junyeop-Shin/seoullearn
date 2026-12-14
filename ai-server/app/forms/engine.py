@@ -4,7 +4,7 @@
 - user        입력값을 그대로 쓴다 (형식만 검증)
 - placeholder [멘티명] 같은 자리표시. 개인정보 칸이므로 입력이 와도 버리고 경고한다
 - derived     규칙 함수로 계산한다 (양식별 훅)
-- user_text   멘토가 쓴 사실을 LLM이 문장으로 다듬기만 한다
+- user_text   멘토가 쓴 사실을 LLM이 문장으로 다듬기만 한다 (엔진에는 남아 있지만 화면은 쓰지 않는다. 2026-10-11에 없앰)
 - llm_draft   입력을 바탕으로 LLM이 초안을 쓴다
 LLM에는 가드로 가린 글만 보내고, 결과에 입력에 없는 숫자가 있으면 그 문장을 뺀다. 아무것도 저장하지 않는다.
 """
@@ -20,6 +20,7 @@ from ..config import settings
 from ..llm import ChatLLM, LLMUnavailableError
 from . import checks
 
+# 이름·학년·소속은 서버가 받지 않는다. 초안에는 자리표시만 두고 화면이 브라우저에 있는 값으로 채운다
 PLACEHOLDERS = {"mentee_name": "[멘티명]", "mentee_grade": "[멘티 학년]", "mentee": "[멘티 학년]", "mentor": "[멘토 성명·소속]"}
 
 SYSTEM = prompts.load("draft_fields")
@@ -27,6 +28,7 @@ SYSTEM = prompts.load("draft_fields")
 
 @lru_cache(maxsize=32)
 def load_form(form_id: str) -> dict:
+    """양식 스키마를 읽는다. form_id는 요청 주소(/drafts/{form_id})에서 오므로 파일 이름으로 쓸 수 있는 글자만 받는다."""
     if not re.fullmatch(r"[a-z0-9_]{1,50}", form_id):
         raise ValueError(f"양식 이름 오류: {form_id}")
     return json.loads((settings.root / "forms" / f"{form_id}.json").read_text(encoding="utf-8"))
@@ -37,6 +39,7 @@ class Context:
     """양식 하나를 처리하는 동안의 작업 공간."""
     form: dict
     inputs: dict          # 가드를 거친 입력 (LLM에 보내도 되는 글)
+    # extra에서 '_'로 시작하는 키는 훅의 내부 값이라 LLM에 주지 않는다
     extra: dict = field(default_factory=dict)  # 필드가 아닌 참고 입력 (메모, 사전 연락 답변, 주차별 계획 등)
     warnings: list[str] = field(default_factory=list)
     reminders: list[str] = field(default_factory=list)
@@ -59,6 +62,7 @@ class Hooks:
         """입력을 다듬거나 미리 검사한다."""
 
     def required(self, f: dict, ctx: Context) -> bool:
+        """비어 있으면 되물을 칸인지. 상황에 따라 필수가 풀리는 양식(결석 회차 등)이 덮어쓴다."""
         return bool(f.get("required"))
 
     def derive(self, f: dict, ctx: Context):
@@ -77,6 +81,7 @@ _HOOKS: dict[str, Hooks] = {}
 
 
 def register(form_id: str):
+    """양식 id에 훅 클래스를 묶는 데코레이터. forms/__init__.py가 훅 모듈을 불러올 때 등록된다."""
     def deco(cls):
         _HOOKS[form_id] = cls()
         return cls
@@ -99,6 +104,7 @@ class DraftResult:
 
 
 def _mask(value, ctx: Context):
+    """글·목록·딕셔너리 속의 모든 글을 가드로 가리고, 가린 종류와 아동 안전 신호를 ctx에 모은다."""
     if isinstance(value, str):
         g = guard.check(value)
         ctx.pii.update(g.pii)
@@ -236,7 +242,7 @@ def draft(form_id: str, inputs: dict, llm: ChatLLM, extra: dict | None = None) -
     if ctx.safety:  # 아동 안전 신호: LLM을 부르지 않고 운영사무국(즉시) 안내만 돌려준다
         return DraftResult(form_id=form_id, draft={}, warnings=[guard.SAFETY_DRAFT_NOTICE], pii_masked=sorted(ctx.pii))
     # only: LLM에 맡길 항목의 key 목록. 있으면 나머지 항목은 LLM을 거치지 않고 멘토가 쓴 글(입력 또는 extra.memo)을 그대로 둔다.
-    # 빈 목록이면 LLM을 부르지 않는다 (간단 모드, 수정한 항목만 다시 만들기, 한 항목만 다시 만들기에 쓴다)
+    # 빈 목록이면 LLM을 부르지 않는다. 활동보고서·종합계획서 화면의 저장은 빈 목록을 보내고, 종합계획서의 'AI로 초안 채우기'만 비워 둔 칸의 key를 넣는다
     only = ctx.extra.pop("only", None)
     only = set(map(str, only)) if isinstance(only, list) else None
     memo = ctx.extra.get("memo") if isinstance(ctx.extra.get("memo"), dict) else {}

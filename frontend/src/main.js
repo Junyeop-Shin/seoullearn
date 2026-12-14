@@ -1,3 +1,4 @@
+// 앱의 시작점: 앱 틀(App.vue)에 라우터를 붙여 띄우고, 처리하지 못한 오류를 알림으로 보여 준다.
 import { createApp } from 'vue'
 import App from './App.vue'
 import './assets/main.css'

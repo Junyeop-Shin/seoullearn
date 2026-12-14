@@ -1,3 +1,4 @@
+// 서버가 돌려준 초안 응답({draft, warnings, error})을 화면에서 쓰기 전에 거치는 공통 처리.
 /** 초안 값 → 복사·편집용 글 (목록은 줄마다 하나). */
 export function toText(value) {
   if (Array.isArray(value)) return value.join('\n')

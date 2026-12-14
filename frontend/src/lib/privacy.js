@@ -2,8 +2,8 @@
 // 서버가 실제로 하는 일과 같아야 한다 (docs/architecture.md의 '데이터가 남는 곳과 남지 않는 곳'). 서버가 받는 정보나 AI 제공사가 바뀌면 여기와 VERSION을 함께 고친다.
 // 답 못 한 질문 모음(UNANSWERED_LOG)을 켜면 가린 질문 문장을 저장하게 되므로 COLLECTED에 그 항목을 더한다.
 // VERSION은 이 문서의 시행일이다. 가입할 때 서버가 '동의한 판'으로 기록한다.
-export const VERSION = '2026-10-11'
-// 개인정보 보호책임자. 서비스를 열기 전에 운영자가 채운다 (비어 있으면 화면이 아직 정해지지 않았다고 알린다)
+export const VERSION = '2026-10-12'
+// 개인정보 보호책임자 (비어 있으면 화면이 아직 정해지지 않았다고 알린다)
 export const OFFICER = { name: '신준엽', contact: 'sjt015@naver.com' }
 
 /** 가입 전에 하나씩 받는 확인과 동의. id는 서버의 AuthController.REQUIRED_CONSENTS와 같다.

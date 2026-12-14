@@ -35,6 +35,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * 가입, 로그인, 내 정보, 회원 탈퇴, 비밀번호 재설정. 로그아웃(/api/auth/logout)은 SecurityConfig가 맡는다.
+ * 오류 문구는 화면에 그대로 보인다. 로그인과 재설정 요청은 아이디가 있는지, 전자우편이 맞는지를 응답으로 알려 주지 않는다 (가입은 쓰고 있는 아이디라고 알린다).
+ */
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -96,7 +100,7 @@ public class AuthController {
     }
 
     /**
-     * 회원 탈퇴(동의 철회). 계정(아이디, 비밀번호 해시, 동의 기록)을 바로 지우고 로그아웃한다.
+     * 회원 탈퇴(동의 철회). 계정(아이디, 비밀번호 해시, 전자우편, 동의 기록)을 바로 지우고 로그아웃한다.
      * 다른 기기에 남은 세션은 그 기기의 다음 요청에서 끊긴다 (AccountSessionFilter).
      * 멘티 자료는 서버에 없다 (멘토의 브라우저에만 있다).
      */
@@ -122,7 +126,10 @@ public class AuthController {
         passwordReset.request(req.username(), req.email());
     }
 
-    /** 메일로 받은 주소의 값(token)으로 새 비밀번호를 정한다. */
+    /**
+     * 메일로 받은 주소의 값(token)으로 새 비밀번호를 정한다. 값은 한 번만 쓸 수 있다.
+     * 비밀번호가 바뀌면 그 계정으로 로그인해 둔 세션은 다음 요청에서 끊긴다 (AccountSessionFilter).
+     */
     @PostMapping("/reset")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
@@ -138,6 +145,10 @@ public class AuthController {
         user.changePassword(passwordEncoder.encode(req.password()));
     }
 
+    /**
+     * 로그인. 실패 횟수 제한(LoginAttemptLimiter)을 먼저 보고, 맞으면 세션에 로그인 정보를 적는다.
+     * 폼 로그인을 끄고 JSON으로 받기 때문에 세션 저장(saveContext)을 여기서 직접 한다.
+     */
     @PostMapping("/login")
     public UserResponse login(@Valid @RequestBody LoginRequest req, HttpServletRequest request,
             HttpServletResponse response) {
@@ -174,6 +185,7 @@ public class AuthController {
         return toResponse(auth);
     }
 
+    /** 로그인한 사용자의 아이디와 역할. 화면이 새로 열릴 때 로그인이 살아 있는지 이것으로 확인한다. */
     @GetMapping("/me")
     public UserResponse me(Authentication auth) {
         return toResponse(auth);

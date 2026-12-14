@@ -1,13 +1,14 @@
 // 화면을 실제 브라우저(헤드리스 크롬)로 끝까지 눌러 보는 점검 스크립트. 멘티 한 명의 단계 흐름을 따라간다.
-// 가입 → 멘토 설정 → 멘티 등록(오프라인) → 사전 연락 → 종합계획서 단계(①, ②) → 활동보고서 1회차(작성, 한 항목 다시 생성, 저장)
-// → 2회차의 '지난 회차 과제 확인' → 진행 중인 멘티 등록(마지막 회차) → 완료보고서 단계 → 다음 회기 → 오프라인 일정·장소 → 예시 멘티 불러오기
+// 가입 → 멘토 설정 → 멘티 등록(오프라인) → 사전 연락 → 종합계획서 단계(①, ②) → 활동보고서 1회차(작성, 저장, 체크리스트)
+// → 2회차의 '지난 회차 과제 확인' → 진행 중인 멘티 등록(마지막 회차) → 완료보고서 단계 → 다음 회기 → 오프라인 일정·장소 → 이음단 연락처·활동비 계산 → 예시 멘티 불러오기
 // 그리고 멘티·멘토 이름과 연락처가 서버로 한 번도 나가지 않았는지 확인한다.
 //
 //   docker compose up -d frontend ai-server
 //   (임시 폴더에서) npm install --no-save playwright && npx playwright install chromium
 //   (그 폴더에서) node <저장소>/scripts/e2e_demo.mjs <스크린샷 저장 폴더>
 //
-// 실제 LLM을 5번 안팎 호출한다 (공용 키라면 꼭 필요할 때만 돌린다). 지어낸 이름만 쓴다. 끝나면 만든 계정(e2e_*)을 회원 탈퇴로 지운다.
+// 실제 LLM을 3~5번 호출한다: 종합계획서① 초안 채우기 1번, 커리큘럼 채우기 2번, 목차 불러오기 2번은 규칙으로 못 읽은 줄이 있을 때만.
+// 저장과 활동보고서는 AI를 부르지 않는다 (공용 키라면 꼭 필요할 때만 돌린다). 지어낸 이름만 쓴다. 끝나면 만든 계정(e2e_*)을 회원 탈퇴로 지운다.
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 const { chromium } = createRequire(resolve(process.cwd(), 'x.js'))('playwright')
@@ -33,7 +34,7 @@ const shot = (n) => page.screenshot({ path: `${out}/${n}.png`, fullPage: true })
 const toast = (text) => page.locator('.toast', { hasText: text }).first().waitFor()
 const next = async () => { await page.locator('[data-test=next-stage]').click(); await page.waitForTimeout(400) }
 const nowStage = () => page.locator('.stagebar li.now').innerText()
-// 저장한 뒤 뜨는 체크리스트 팝업: 항목별 판단(○ △ ✕)을 읽고 [확인]으로 닫는다
+// 저장한 뒤 뜨는 체크리스트 팝업: 항목별 판단(○ △ ✕)을 읽고 [닫기]로 닫는다
 const closeChecklist = async () => {
   await page.locator('[data-test=checklist][open]').waitFor()
   const text = await page.locator('[data-test=checklist]').innerText()
@@ -117,7 +118,7 @@ await page.locator('[data-goal="1"]').fill('수1 완강, 오답노트 습관')
 await page.locator('[data-test=close-prefilled]').click()
 check(await page.locator('[data-test=prefilled]').count() === 0 && !(await page.locator('.shell').innerText()).includes('등록한 뒤에는 수정할 수 없습니다'), '안내 상자를 닫을 수 있고, 등록 후 수정 불가 경고는 없음')
 check(await page.locator('table.curriculum tr').count() === 17, '커리큘럼 16주')
-check(await page.locator('[data-general=grade]').inputValue() === '고1' && (await page.locator('[data-general=subject]').innerText()) === '수학' && await page.locator('select[data-general=subject]').count() === 0, '교과과정 채우기의 과목은 멘티의 신청 과목으로 고정, 학년은 멘티 학년이 기본값')
+check(await page.locator('[data-general=grade]').inputValue() === '고1' && (await page.locator('[data-general=subject]').innerText()) === '수학' && await page.locator('select[data-general=subject]').count() === 0, '교육과정 단원으로 채우기의 과목은 멘티의 신청 과목으로 고정, 학년은 멘티 학년이 기본값')
 const beforeFill = sent.length
 await page.locator('[data-general=semester]').selectOption('1학기')
 check((await page.locator('[data-content="2"]').getAttribute('placeholder')) === '예: 다항식(다항식의 연산, 나머지정리, 인수분해) (1/4)' && (await page.locator('[data-content="16"]').getAttribute('placeholder')).includes('총정리'), '주차마다 그 주차에 맞는 예시가 보임 (고른 학년·학기·과목의 단원)')
@@ -125,7 +126,7 @@ await page.locator('[data-general=semester]').selectOption('2학기')
 await page.locator('[data-test=general-fill]').click()
 check(await page.locator('[data-content="1"]').inputValue() === '오리엔테이션, 현재 수준 진단' && await page.locator('[data-content="2"]').inputValue() === '도형의 방정식(평면좌표, 직선, 원, 도형의 이동) (1/5)'
   && await page.locator('[data-content="9"]').inputValue() === '앞 단원 복습과 시험 대비' && await page.locator('[data-content="16"]').inputValue() === '학습 내용 총정리와 시험 대비', '교육과정 단원(공통수학2)을 16주에 나눠 채움')
-check(sent.length === beforeFill && (await page.locator('[data-test=general-done]').innerText()).includes('고1 2학기 공통수학2'), '교과과정 채우기는 서버를 부르지 않음 (AI 미사용)')
+check(sent.length === beforeFill && (await page.locator('[data-test=general-done]').innerText()).includes('고1 2학기 공통수학2'), '교육과정 단원으로 채우기는 서버를 부르지 않음 (AI 미사용)')
 await page.locator('[data-general=grade]').selectOption('고2')
 check(await page.locator('[data-general=course] option').count() === 6 && await page.locator('[data-test=general-fill]').isDisabled(), '고2 수학은 세부 과목을 골라야 채울 수 있음')
 await page.locator('[data-general=course]').selectOption('대수')

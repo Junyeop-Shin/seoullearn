@@ -53,6 +53,7 @@ class ActivityReportHooks(Hooks):
         return bool(f.get("required"))
 
     def fixed(self, f: dict, ctx: Context):
+        """결석 회차의 학습 칸은 LLM에 맡기지 않는다: 정해진 문구 한 줄과 빈 값으로 둔다 (진행하지 않은 회차의 내용을 지어내지 않게)."""
         status = ctx.extra.get("status")
         if status not in ABSENT:
             return None
@@ -68,6 +69,7 @@ class ActivityReportHooks(Hooks):
         return None
 
     def finish(self, ctx: Context, result: DraftResult) -> None:
+        # 안내 문구의 규정: 제출 기한은 data/manual/2-5_보고서_작성.md, 출결과 증빙은 3-1_멘토링_활동_규칙.md와 4-3_활동_인정_기준.md
         i, status = ctx.inputs, ctx.extra.get("status")
         if status not in ABSENT:
             ctx.remind("진행시간은 예정 시간이 아니라 플랫폼 접속 기록과 일치하는 실제 시작~종료 시간으로 적어 주세요.")

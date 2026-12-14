@@ -577,6 +577,20 @@ class OutlineTest(unittest.TestCase):
         self.assertEqual(r["lectures"], [])
         self.assertEqual(r["unparsed"], ["특별 보충 자료 안내"])
 
+    def test_lines_the_llm_skipped_stay_unparsed(self):
+        from app.forms import outline
+
+        class Skipper:
+            name = "skipper"
+
+            def complete(self, system, user):   # 세 줄 가운데 첫 줄만 답하고, 둘째 줄은 강의가 아니라고 답한다 (title 없음)
+                return json.dumps([{"line": 1, "title": "오리엔테이션", "minutes": None}, {"line": 2, "title": None}], ensure_ascii=False)
+
+        r = outline.parse("오리엔테이션\n수강 후기 이벤트\n특별 보충 자료 안내", Skipper())
+        self.assertEqual([x["title"] for x in r["lectures"]], ["오리엔테이션"])
+        self.assertEqual(r["unparsed"], ["특별 보충 자료 안내"])   # 답에 없던 셋째 줄만 남는다. 강의가 아니라고 답한 둘째 줄은 버린다
+        self.assertIsNone(r["error"])
+
 
 class WeeklyPlanRulesTest(unittest.TestCase):
     """배분 규칙은 LLM 없이 검증한다."""
@@ -663,6 +677,22 @@ class WeeklyPlanRulesTest(unittest.TestCase):
         self.assertTrue(any("기본 문장" in w for w in a["warnings"]))
         b = weekly_plan.write_lines(self._alloc(24), None)
         self.assertEqual(len([s for s in b["sessions"] if s["line"]]), 16)
+
+    def test_wrong_shaped_answer_falls_back_to_rule_lines(self):
+        from app.forms import weekly_plan
+
+        want = weekly_plan.write_lines(self._alloc(24), None)["sessions"]
+        # 회차 값이 묶음이 아니라 글·목록·빈 값·숫자여도 서버 오류 없이 규칙 문장을 쓴다
+        for answer in ({"1": "개념 정리", "2": ["문제 풀이"], "3": None, "4": {"mentoring": None, "counsel": ""}}, {"1": 7}):
+            class Shape:
+                name = "fake"
+
+                def complete(self, system, user, answer=answer):
+                    return json.dumps(answer, ensure_ascii=False)
+
+            got = weekly_plan.write_lines(self._alloc(24), Shape())
+            self.assertEqual([s["line"] for s in got["sessions"]], [s["line"] for s in want], answer)
+            self.assertIsNone(got["error"])
 
 
 class PlanDraftTest(unittest.TestCase):

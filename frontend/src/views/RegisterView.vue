@@ -21,6 +21,7 @@ async function submit() {
       while (taken.includes(`멘티 ${n}`)) n += 1
       alias = `멘티 ${n}`
     }
+    // 멘티 화면의 주소가 /mentees/이름 이라, 등록 화면의 주소(/mentees/new)와 겹치는 이름은 받지 않는다
     if (alias === 'new') throw new Error('이 이름은 쓸 수 없습니다. 다른 이름을 적어 주세요.')
     if (taken.includes(alias)) throw new Error('같은 이름으로 등록한 멘티가 이미 있습니다. 이름 뒤에 숫자를 붙여 주세요.')
     const p = { ...emptyProfile(), name: alias, grade: f.grade.trim(), subject: f.subject, subjectEtc: f.subjectEtc.trim(), district: f.district, mode: f.mode,

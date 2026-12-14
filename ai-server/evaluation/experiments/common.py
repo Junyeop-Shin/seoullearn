@@ -1,6 +1,10 @@
-"""RAG 실험 공통 도구. 저장소 코드는 고치지 않고 감싸서 쓴다. LLM 호출 없음."""
+"""RAG 실험 공통 도구. 저장소 코드는 고치지 않고 감싸서 쓴다. LLM 호출 없음.
+
+돌리는 법은 이 폴더의 README.md, 결과와 판단은 eval/reports/retrieval_experiments.md에 있다.
+"""
 import sys
 
+# 실험 스크립트는 ai-server 폴더에서 `python evaluation/experiments/exp_a.py`로 돌린다. app과 evaluation을 찾도록 그 폴더를 더한다
 sys.path.insert(0, ".")
 import dataclasses
 import math
@@ -73,6 +77,7 @@ def fuse(lists, weights=None, pool=20, rrf_k=60):
 
 
 class Bench:
+    """코퍼스 하나의 청크, 벡터·BM25 순위, 평가 문항을 묶어 둔다. 청크 글이나 BM25를 바꾼 변형은 인자로 넘긴다."""
     def __init__(self, corpus, vec_chunks=None, bm_chunks=None, bm_cls=BM25Retriever, **bm_kw):
         self.corpus = corpus
         self.chunks = load_markdown(corpus)
@@ -97,6 +102,7 @@ class Bench:
 
 
 def odd(r):
+    """홀수 번호 문항인지. 값을 고르는 일은 홀수 문항으로 하고 짝수 문항으로 확인한다."""
     return int(r["id"][1:]) % 2 == 1
 
 
@@ -158,7 +164,7 @@ class BM25X:
                     s += self.idf[t] * f * (self.k1 + 1) / (f + self.k1 * (1 - self.b + self.b * dl / self.avgdl))
             scores.append(s)
         order = np.argsort(scores)[::-1][:k]
-        return [(self.chunks[i], float(scores[i])) for i in order]
+        return [(self.chunks[i], float(scores[i])) for i in order if scores[i] > 0]   # BM25Retriever와 같게: 0점 문서는 돌려주지 않는다
 
 
 def with_text(chunks, fn):

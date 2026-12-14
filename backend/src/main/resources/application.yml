@@ -1,3 +1,4 @@
+# backend 설정. 환경마다 달라지는 값은 환경 변수로 받는다 (docker compose가 넣는 값: docker-compose.yml의 backend).
 spring:
   application:
     name: mentor-backend
@@ -9,6 +10,7 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate   # 테이블은 schema.sql로만 만든다
+  # 시작할 때마다 schema.sql을 돌린다. 기본값(embedded)은 내장 DB에서만 돌아 PostgreSQL에서는 always로 둔다
   sql:
     init:
       mode: always
@@ -29,22 +31,26 @@ spring:
 server:
   port: 8080
   servlet:
+    # 세션은 서버 메모리에 둔다. 2시간 동안 요청이 없으면 로그인이 풀린다
     session:
       timeout: 2h
       cookie:
         http-only: true
         same-site: strict
         secure: ${SESSION_COOKIE_SECURE:false}   # HTTPS로 배포할 때 true
+  # 스프링 기본 오류 응답에 예외 문구와 스택이 실려 나가지 않게 한다
   error:
     include-message: never
     include-stacktrace: never
 
 app:
   forms-dir: ${FORMS_DIR:../forms}
+  # 협약 장소 목록. 기본값은 가상 데이터이고, docker compose는 임시 목록(data/places/study_cafes_temp.json)을 연결한다
   places-file: ${PLACES_FILE:../synthetic/places.json}
   # 종합활동계획서 서식 파일(docx, hwpx)을 두는 폴더. 저장소에 넣지 않는 자료다
   templates-dir: ${TEMPLATES_DIR:../data/templates/2026}
   kakao-map-js-key: ${KAKAO_MAP_JS_KEY:}
+  # ai-server가 read-timeout 안에 답하지 않으면 504와 안내 문구를 돌려준다 (AiProxyController)
   ai-server:
     url: ${AI_SERVER_URL:http://localhost:8000}
     connect-timeout: 3s

@@ -9,6 +9,7 @@ from .config import settings
 
 @lru_cache(maxsize=64)
 def load(name: str, folder: str = "prompts") -> str:
+    # 이름에 경로 글자(/, .)를 받지 않으므로 prompts/·templates/ 밖의 파일은 읽히지 않는다
     if not re.fullmatch(r"[a-z0-9_]{1,50}", name):
         raise ValueError(f"파일 이름 오류: {name}")
     return (settings.root / folder / f"{name}.md").read_text(encoding="utf-8").strip()

@@ -78,6 +78,8 @@ def _minutes(hhmm: str) -> int:
 
 
 def check_time_range(text: str, rules: dict, need_min: bool = True) -> list[str]:
+    """진행시간 검사. 경고 문구 목록을 돌려준다 (문제가 없으면 빈 목록). rules는 양식 스키마의 그 칸 rules다.
+    need_min=False면 최소 진행시간(출석 인정 기준)은 보지 않는다: 결석 회차에 쓴다."""
     r = parse_time_range(text)
     if r is None:
         return ["진행시간을 '17:10~18:09'처럼 시작~종료로 적어 주세요."]
@@ -95,6 +97,7 @@ def check_time_range(text: str, rules: dict, need_min: bool = True) -> list[str]
 
 
 def parse_date(text: str) -> date | None:
+    """글 속의 첫 날짜('2026-05-25', '2026.5.25.', '2026/05/25'). 없거나 없는 날짜면 None."""
     m = re.search(r"(\d{4})[.\-/]\s*(\d{1,2})[.\-/]\s*(\d{1,2})", text or "")
     if not m:
         return None
@@ -105,6 +108,7 @@ def parse_date(text: str) -> date | None:
 
 
 def parse_datetime(text: str) -> datetime | None:
+    """'2026-05-25 17:00' → datetime. 날짜나 시각 하나라도 못 읽으면 None."""
     d = parse_date(text)
     m = re.search(r"(\d{1,2}):(\d{2})", text or "")
     if not d or not m:
@@ -120,6 +124,7 @@ def add_days(d: date, days: int) -> date:
 
 
 def fmt(d: date) -> str:
+    """'2026.05.25.' 꼴. 기간과 제출 기한 안내에 쓴다."""
     return f"{d.year}.{d.month:02d}.{d.day:02d}."
 
 

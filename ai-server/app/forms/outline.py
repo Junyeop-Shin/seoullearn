@@ -12,14 +12,18 @@ import re
 from .. import guard, prompts
 from ..llm import ChatLLM, LLMUnavailableError
 
+# 강좌 페이지에서 함께 딸려 오는 버튼·표시 줄 (강의가 아니다)
 _NOISE = re.compile(r"^(수강하기|맛보기|미리보기|강의\s*목차|목차|교재|다운로드|재생|완강|수강\s*중|NEW|HOT|\d+%|총\s*\d+강.*)$", re.I)
+# 단원 머리 줄: '1단원 …', '제2장 …', 'PART 3', 'Ⅳ. …'
 _UNIT = re.compile(r"^\s*(?:[\[\(<【■▶◆●]\s*)?((?:제?\s*\d+\s*(?:단원|장|부|편)(?![가-힣])|(?:PART|Part|CHAPTER|Chapter|UNIT|Unit)\s*\d+|[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]+\s*[.\)]|[IVX]{1,4}\s*\.)\s*.*?)\s*[\]\)>】]?\s*$")
+# 강의 줄. 번호가 분명한 꼴부터 차례로 맞춰 본다: '3강 제목', 'Lecture 3 제목', '3. 제목', '3 제목'
 _LECTURE = [
     re.compile(r"^\s*[\[\(]?\s*(?:제\s*)?(\d{1,3})\s*(?:강|차시|회차|회)\s*[\]\)]?\s*[.:\-]?\s*(.+)$"),
     re.compile(r"^\s*(?:Theme|THEME|Lecture|LECTURE|Lesson|LESSON|Day|DAY)\s*(\d{1,3})\s*[.:\-]?\s*(.+)$"),
     re.compile(r"^\s*(\d{1,3})\s*[.\)]\s+(.+)$"),
     re.compile(r"^\s*(\d{1,3})\s+(\D.+)$"),
 ]
+# 제목 끝의 재생 시간 → 분: '1:01:13', '48:53', '(45분)'. 초는 30초부터 올린다
 _MIN = [
     (re.compile(r"\(?\s*(\d{1,2}):(\d{2}):(\d{2})\s*\)?\s*$"), lambda m: int(m[1]) * 60 + int(m[2]) + (1 if int(m[3]) >= 30 else 0)),
     (re.compile(r"\(?\s*(\d{1,3}):(\d{2})\s*\)?\s*$"), lambda m: int(m[1]) + (1 if int(m[2]) >= 30 else 0)),
@@ -57,6 +61,7 @@ def _parse_blocks(lines: list[str]) -> list[dict]:
 
 
 def _minutes(title: str) -> tuple[str, int | None]:
+    """제목 끝의 재생 시간을 떼어 (제목, 분)으로 돌려준다. 시간이 없으면 (제목, None)."""
     for pat, conv in _MIN:
         m = pat.search(title)
         if m:
@@ -65,6 +70,8 @@ def _minutes(title: str) -> tuple[str, int | None]:
 
 
 def parse(text: str, llm: ChatLLM | None = None) -> dict:
+    """붙여 넣은 목차 → {lectures, unparsed(못 읽은 줄), warnings, error(LLM 출력 형식 오류)}.
+    llm이 None이면 규칙으로 읽은 것만 돌려주고, 못 읽은 줄은 unparsed에 남긴다."""
     lectures: list[dict] = []
     pending: list[tuple[int, str, str | None]] = []  # (위치, 줄, 단원)
     unit: str | None = None

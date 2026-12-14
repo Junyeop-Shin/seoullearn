@@ -6,6 +6,7 @@ import { clearChat } from './chat'
 // 로그인 상태. 서버 세션이 기준이고, 여기에는 아이디와 역할만 둔다.
 export const auth = reactive({ user: null, checked: false })
 
+/** 서버 세션으로 로그인한 사용자를 읽는다 (없으면 null). 라우터가 첫 화면을 열기 전에 한 번 부른다. */
 export async function loadUser() {
   try {
     auth.user = await api.me()

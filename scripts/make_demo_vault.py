@@ -3,7 +3,7 @@
   docker compose run --rm ai-server python /project/scripts/make_demo_vault.py
   cp eval/runs/demo_vault.json frontend/public/demo_vault.json
 
-실제 LLM으로 활동보고서 초안 30건과 종합계획서 초안을 만든다 (평가용 캐시를 쓴다).
+실제 LLM을 36번 안팎 호출한다: 활동보고서 초안 30건, 멘티 3명의 커리큘럼 문장과 종합계획서① 초안 (평가용 캐시에 있는 응답은 다시 부르지 않는다).
 화면의 내 멘티 > '예시 멘티 불러오기'가 이 파일을 브라우저 보관함으로 가져온다.
 """
 import json

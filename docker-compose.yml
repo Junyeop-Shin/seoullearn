@@ -1,3 +1,6 @@
+# 개발·시연용 구성: ai-server(FastAPI), backend(Spring Boot), frontend(nginx + Vue), db(PostgreSQL + pgvector).
+# 다른 PC에서 들어올 수 있는 것은 frontend(3000)뿐이다. ai-server와 backend는 이 PC(127.0.0.1)에만 열고 db는 열지 않는다.
+#
 # 컨테이너 로그는 크기를 묶어 둔다 (요청 시각·경로·상태 코드만 남긴다. 본문과 접속 주소는 남기지 않는다)
 x-logging: &logging
   driver: json-file
@@ -6,6 +9,7 @@ x-logging: &logging
     max-file: "3"
 
 services:
+  # AI 서버: 매뉴얼 Q&A(RAG), 양식 초안, 규칙 도구. LLM 키와 모델 설정은 .env에서 읽는다. 로그인 검사가 없어 사용자는 backend를 거쳐서만 쓴다.
   ai-server:
     build: ./ai-server
     logging: *logging
@@ -91,7 +95,8 @@ services:
     depends_on:
       - backend
 
-  # 회원 테이블(app_user)과 벡터 색인(rag_chunks) 저장소. 멘티 관련 데이터는 넣지 않는다. 포트는 밖으로 열지 않는다.
+  # 회원 테이블(app_user), 답 못 한 질문 모음(unanswered_question, 켰을 때만 쌓인다), 벡터 색인(rag_chunks) 저장소.
+  # 멘티 관련 데이터는 넣지 않는다. 포트는 밖으로 열지 않는다.
   db:
     image: pgvector/pgvector:pg16
     environment:

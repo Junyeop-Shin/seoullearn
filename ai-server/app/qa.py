@@ -53,7 +53,7 @@ class QAResult:
     route: str | None
     citations: list[str] = field(default_factory=list)  # chunk id
     cite_labels: list[str] = field(default_factory=list)
-    sources: list[dict] = field(default_factory=list)  # 근거로 쓴 자료의 이름표와 본문 (화면에서 펼쳐 본다)
+    sources: list[dict] = field(default_factory=list)  # 근거로 쓴 자료의 이름표와 본문, 있으면 적용 범위 (화면에서 펼쳐 본다)
     changed_notices: list[str] = field(default_factory=list)  # 근거로 쓴 활동가이드 내용을 바꾼 공지 (답변이 그 공지를 쓰지 않았을 때)
     retrieved: list[str] = field(default_factory=list)  # chunk id, 순위대로
     pii_masked: list[str] = field(default_factory=list)
@@ -72,6 +72,8 @@ def route_contact(route: str | None) -> str | None:
 
 
 def build_context(chunks: list[Chunk]) -> str:
+    """검색한 청크를 [자료 n] 번호와 머리말(인용 표기, 유형, 공지면 게시일·상태)을 붙인 글로 만든다. n은 모델이 citations에 적는 번호다."""
+    notices = {c.title for c in chunks if c.doc_type != "manual" and c.status == "active"}   # 함께 검색된 효력 중인 공지
     parts = []
     for i, c in enumerate(chunks, 1):
         meta = f"{c.cite} | 유형: {c.mtype}"
@@ -80,6 +82,9 @@ def build_context(chunks: list[Chunk]) -> str:
             meta += f" | 게시일: {c.published} | 상태: {state}"
             if c.supersedes:
                 meta += " | 활동가이드 내용을 바꾼 공지"
+        elif changed := [t for t in c.superseded_by if t in notices]:
+            # 활동가이드의 옛 기준과 그것을 바꾼 공지가 함께 검색되면 옛 기준으로 답하는 일이 있었다: 어느 쪽이 지금 기준인지 자료에 적어 준다
+            meta += f" | 이 문서의 일부를 바꾼 공지가 [자료]에 있다: 「{changed[0]}」. 그 공지와 겹치는 내용은 공지가 지금 기준이고 이 자료의 내용은 이전 기준이다"
         parts.append(f"[자료 {i}] ({meta})\n{c.text}")
     return "\n\n".join(parts)
 
@@ -98,6 +103,8 @@ def parse_output(raw: str) -> dict:
 
 
 def answer(question: str, retriever, llm: ChatLLM, k: int = 5) -> QAResult:
+    """가드 → 검색 → 답변 생성 → 근거·문의처 정리. 검색과 LLM에는 가드로 가린 문장만 쓴다.
+    아동 안전 신호가 있으면 retriever와 llm을 쓰지 않으므로 None을 넘겨도 된다."""
     t0 = time.monotonic()
     g = guard.check(question)
     if g.safety:
@@ -115,10 +122,21 @@ def answer(question: str, retriever, llm: ChatLLM, k: int = 5) -> QAResult:
             res.route = DEFAULT_ROUTE  # 답을 다 못 했으면 물어볼 곳은 항상 알려 준다
         used = [hits[i - 1] for i in data["citations"] if 1 <= i <= len(hits)]
         res.citations = [c.id for c in used]
-        res.cite_labels = [c.cite for c in used]
-        res.sources = [{"cite": c.cite, "text": c.text} for c in used]
+        res.cite_labels = [c.label for c in used]
+        # 적용 범위가 적힌 절은 그 범위를 함께 보낸다: 답이 그 절의 규정을 다른 상황에 옮겨 썼어도 멘토가 화면에서 알아챌 수 있게
+        res.sources = [{"cite": c.label, "text": c.text, **({"scope": c.scope} if c.scope else {})} for c in used]
         cited = {c.title for c in used}
         res.changed_notices = list(dict.fromkeys(t for c in used for t in c.superseded_by if t not in cited))
+        # 지난 공고를 근거로 답했으면 그 사실을 반드시 밝힌다 (SYSTEM 5번을 모델이 빠뜨려도): 금액·자격을 올해 기준처럼 읽지 않게
+        old = [c for c in used if c.status == "expired"]
+        if old:
+            only = len(old) == len(used)   # 지난 공고만으로 답했는가 (효력 중인 자료와 섞였으면 답의 일부만 지난 기준이다)
+            if res.answerable != "no" and "지난 공고" not in res.answer:
+                res.answer = (f"아래{'는' if only else ' 답변의 일부는'} 지난 공고(「{old[0].title}」) 기준의 내용입니다. "
+                              f"올해 공고는 운영사무국 공지에서 새로 확인해 주세요.\n{res.answer}")
+            if only:   # 모델이 '지난 공고'라고 썼더라도 '다 답했다'로 두지 않는다
+                res.answerable = "partial" if res.answerable == "yes" else res.answerable
+                res.route = res.route or DEFAULT_ROUTE
     except LLMUnavailableError:  # 요청 한도·서버 과부하는 답변 실패가 아니다. 호출한 쪽에서 멈춘다
         raise
     except Exception as e:  # 형식 오류도 평가에 기록되도록 실패로 남긴다

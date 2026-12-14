@@ -2,7 +2,7 @@
 
 - ChatLLM.complete(system, user) -> str 하나만 쓰면 되도록 감쌌다.
 - 실제 제공자는 LangChain init_chat_model로 만든다. 제공사·모델은 .env로 바꾼다.
-- 요청 한도(429)에 걸리면 기다렸다 재시도하고, 같은 요청은 디스크 캐시로 재사용한다.
+- 요청 한도(429)에 걸리면 기다렸다 재시도한다. 평가 실행에서는 같은 요청을 디스크 캐시로 재사용한다 (API 서버는 캐시를 쓰지 않는다).
 """
 from __future__ import annotations
 
@@ -25,6 +25,8 @@ class ChatLLM(Protocol):
 
 
 class _Throttle:
+    """분당 호출 수(rpm)를 넘지 않게 호출 사이를 띄운다. 객체마다 따로 센다."""
+
     def __init__(self, rpm: float):
         self.interval = 60.0 / rpm if rpm > 0 else 0.0
         self.last = 0.0
@@ -39,7 +41,7 @@ class _Throttle:
 
 
 class DiskCache:
-    """프롬프트 해시 → 응답. 평가를 다시 돌릴 때 무료 한도를 아끼기 위한 캐시."""
+    """프롬프트 해시 → 응답. 평가를 다시 돌릴 때 호출을 아끼기 위한 캐시."""
 
     def __init__(self, path: Path):
         self.path = path
@@ -139,9 +141,30 @@ def get_chat_model(role: str = "answer", use_cache: bool = False, max_retries: i
     return LangChainLLM(settings.llm_provider, settings.llm_model, use_cache=use_cache, max_retries=max_retries)
 
 
-def get_eval_model(role: str = "answer") -> ChatLLM:
+class CacheMiss(Exception):
+    """저장된 응답이 없다 (CacheOnlyLLM)."""
+
+
+class CacheOnlyLLM:
+    """저장된 응답(.cache/llm_cache.jsonl)만 돌려준다. 제공사 클라이언트를 만들지 않으므로 API를 부를 수 없다:
+    프롬프트를 건드리지 않은 변경(답변 후처리, 지표)을 호출 0회로 다시 잰다. 응답이 없으면 CacheMiss."""
+
+    def __init__(self, provider: str, model: str):
+        self.name = f"{provider}:{model}"
+        self.cache = DiskCache(settings.cache_dir / "llm_cache.jsonl")
+
+    def complete(self, system: str, user: str) -> str:
+        hit = self.cache.get(DiskCache.key(self.name, system, user))
+        if hit is None:
+            raise CacheMiss()
+        return hit
+
+
+def get_eval_model(role: str = "answer", cache_only: bool = False) -> ChatLLM:
     """평가용 모델. 가상 데이터만 다루므로 응답을 .cache/llm_cache.jsonl에 저장해 다시 잴 때 호출을 아낀다.
-    LLM_CACHE=off면 평가에서도 저장하지 않는다."""
+    LLM_CACHE=off면 평가에서도 저장하지 않는다. cache_only면 저장된 응답만 쓴다 (호출 0회)."""
+    if cache_only:
+        return CacheOnlyLLM(*((settings.judge_provider, settings.judge_model) if role == "judge" else (settings.llm_provider, settings.llm_model)))
     return get_chat_model(role, use_cache=settings.llm_cache, max_retries=settings.llm_max_retries)
 
 

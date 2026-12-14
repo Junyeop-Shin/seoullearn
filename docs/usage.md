@@ -61,7 +61,7 @@ docker compose run --rm ai-server python -m unittest discover -s tests -v
 | 변수 | 쓰임 | 기본값 |
 | --- | --- | --- |
 | `LLM_PROVIDER`, `LLM_MODEL`, `OPENAI_API_KEY` | 답변·초안을 만드는 LLM | `openai`, `gpt-4.1-mini-2025-04-14` |
-| `JUDGE_PROVIDER`, `JUDGE_MODEL` | 평가 채점 LLM. 개선 전후를 비교하는 동안 바꾸지 않는다 | `.env.example`은 `openai`, `gpt-5.4-mini-2026-03-17`. `.env`에 없으면 `config.py`의 `google_genai`, `gemini-3.8-flash`가 쓰인다 |
+| `JUDGE_PROVIDER`, `JUDGE_MODEL` | 평가 채점 LLM. 개선 전후를 비교하는 동안 바꾸지 않는다 | `openai`, `gpt-5.4-mini-2026-03-17` (`config.py`의 기본값도 같다) |
 | `EMBEDDING_PROVIDER`, `EMBEDDING_MODEL` | 임베딩(로컬 모델). 바꾸면 다시 색인한다 | `local`, `dragonkue/multilingual-e5-small-ko-v2` |
 | `RERANKER_MODEL`, `RERANK_POOL` | `md_hybrid_glossary_rerank` 설정에서만 쓰는 리랭커 | `BAAI/bge-reranker-v2-m3`, `20` |
 | `VECTOR_BACKEND`, `POSTGRES_PASSWORD` | 벡터 색인 위치(`pgvector` 또는 `file`)와 DB 비밀번호 | `pgvector`(docker compose. Docker 없이 돌리면 `file`), 개발용 값 |
@@ -108,6 +108,13 @@ docker compose run --rm ai-server python -m evaluation.judge eval/runs/<2번 결
 
 # 4) 비교표
 docker compose run --rm ai-server python -m evaluation.report eval/runs/*.summary.json
+
+# 5) 저장된 응답만으로 다시 재기: API 호출 0회. 프롬프트를 건드리지 않은 변경(답변 후처리, 지표)을 잴 때
+docker compose run --rm ai-server python -m evaluation.run_eval --config md_hybrid_glossary --corpus v2 --cache-only
+#    응답이 없는 문항은 지표에서 빠지고 요약의 cache_miss에 적힌다. 그 문항만 불러 채운 뒤 5)를 다시 돌린다
+docker compose run --rm ai-server python -m evaluation.run_eval --config md_hybrid_glossary --corpus v2 --ids Q019,Q044
+#    채점도 같다. 저장된 채점이 없는 문항은 채점하지 않고 judge_cache_miss에 적는다
+docker compose run --rm ai-server python -m evaluation.judge eval/runs/<결과>.jsonl --cache-only
 ```
 
 먼저 `--limit 5`로 짧게 돌려 응답 형식과 한도를 확인한 뒤 전체를 돌린다. 429 오류가 잦으면 `.env`의 `LLM_RPM`을 낮춘다.
@@ -212,7 +219,9 @@ curl -X POST localhost:8000/qa -H "Content-Type: application/json" \
 
 답을 다 못 했을 때(`answerable`이 `partial`·`no`)는 문의처에 보낼 글 초안 `inquiry_draft`와 연락 방법 `inquiry_contact`를 함께 돌려준다. 초안은 정해진 틀로 만들고 LLM을 부르지 않는다. 아동 안전 경로에서는 초안을 만들지 않는다.
 
-`sources`는 근거로 쓴 자료의 이름표와 본문(`[{cite, text}]`)이고, `changed_notices`는 근거로 쓴 활동가이드 내용을 바꾼 공지의 제목이다(답변이 그 공지를 근거로 쓰지 않았을 때만. 문서 머리말의 `supersedes`로 규칙이 찾는다).
+`citations`는 근거로 쓴 자료의 이름표 목록이고, `sources`는 같은 이름표와 본문(`[{cite, text}]`)이다. 그 절에 적용 범위 표시(`<!-- scope: … -->`, 형식은 `data/README.md`)가 있으면 `scope`가 함께 오고, 화면이 근거 이름표 아래에 "적용 범위: …"로 보여 준다. 이 글은 검색과 모델에 주는 자료에는 넣지 않는다. 활동가이드의 이름표에는 문서 이름이 들어간다: `활동가이드 p.57 친화·성장 활동 프로그램 > 활동 혜택`. 공지는 `공지 「제목」 절 제목`, 지난 공고는 `지난 공고 「제목」 절 제목`이다. `changed_notices`는 근거로 쓴 활동가이드 내용을 바꾼 공지의 제목이다(답변이 그 공지를 근거로 쓰지 않았을 때만. 문서 머리말의 `supersedes`로 규칙이 찾는다. 공지가 `supersedes`에 `doc_id:쪽`으로 쪽을 적었으면 그 쪽의 자료를 근거로 썼을 때만 나온다).
+
+지난 공고(만료됐지만 매년 반복되는 공고)를 근거로 쓴 답은 `answer`의 첫머리에 규칙이 안내를 붙인다: "아래는 지난 공고(「제목」) 기준의 내용입니다. 올해 공고는 운영사무국 공지에서 새로 확인해 주세요." 효력 중인 자료와 섞어 인용했으면 "아래 답변의 일부는 …"으로 시작한다. 답변에 이미 '지난 공고'라는 말이 있거나 `answerable`이 `no`이면 붙이지 않는다. 지난 공고만으로 답했으면 `answerable`을 `yes`로 두지 않고 `partial`로 바꾸며 `route`가 비어 있으면 운영사무국을 넣는다.
 
 벡터 색인은 `db` 서비스(PostgreSQL + pgvector)의 `rag_chunks` 테이블에 둔다. 매뉴얼·공지 청크만 들어가고 멘티 관련 데이터는 저장하지 않는다. 평가와 테스트는 DB 없이 `.npy` 파일 방식으로 돈다(`VECTOR_BACKEND=file`). 두 방식의 결과가 같은지는 아래로 확인한다.
 
@@ -320,11 +329,15 @@ docker compose run --rm ai-server python -m evaluation.intent_eval [--llm]   # �
 - `eval/reports/improvement_1b.md`: 1-B 개선을 하나씩 적용하며 다시 잰 결과
 - `eval/reports/final_eval.md`: 최종 평가 (v1·v2, 자료 순서를 바꿔 3회)
 - `eval/reports/compare.md`: 최종 평가 실행의 비교표. 1-B 단계별 실행은 `compare_1b.md`
-- `eval/reports/intent_eval.md`: 의도 분류 측정
+- `eval/reports/intent_eval.md`: 의도 분류 측정 (2026-10-12에 다시 잼)
 - `eval/reports/report_eval.md`, `report_eval_notes.md`: 보고서 초안 평가와 해석
 - `eval/reports/retrieval_experiments.md`, `workspace_bm25_baseline.md`: 검색 실험과 낱말 검색 기준 측정
+- `eval/reports/grounding_audit.md`: 답변 지표 재측정과 답변의 근거 대조 (2026-10-11)
+- `eval/reports/scope_errors.md`: 범위 오류 줄이기. 용어집 보강과 화면의 적용 범위 줄(넣음), 적용 범위를 모델에 주기(쟀지만 넣지 않음) (2026-10-12)
 
-검색 지표는 2026-10-11에 다시 쟀다(`docs/rag_results.md`의 '그 뒤 (2026-10-11)' 절). 답변 지표(문의처 정확도, 지어내기 비율, 채점 점수)는 2026-10-08에 잰 값이고(`eval/reports/final_eval.md`), 그 뒤에 보호 장치와 프롬프트가 바뀌었으며 그 변경을 반영한 재측정은 예정이다.
+검색 지표와 답변 지표(문의처 정확도, 지어내기 비율, 채점 점수)를 2026-10-11에 다시 쟀다(`docs/rag_results.md`의 '그 뒤 (2026-10-11)' 절, `eval/reports/grounding_audit.md` 1절). 2026-10-08의 값(`eval/reports/final_eval.md`)과 사실상 같다. 자료 순서를 섞은 측정은 다시 하지 않았다.
+
+2026-10-12에는 용어집에 16개를 더한 뒤(58개 → 74개) 답이 달라지는 두 문항(Q029, Q032)만 다시 불러 쟀다(`docs/rag_results.md`의 '그 뒤 (2026-10-12)' 절, `eval/reports/scope_errors.md` 5절). 활동가이드만(v1)의 답변 지표는 그대로이고, 공지 포함(v2)은 답변가능 판단 83.3 → 84.7, 문의처 84.7 → 86.1, 인용 정확도 61.5 → 63.3이다. 채점 평균은 v1 1.38 → 1.39, v2 1.26 → 1.29, 완전 정답은 v1 55.6 → 56.9, v2 48.6 → 50.0이다. 검색은 MRR만 v1 0.722 → 0.726, v2 0.700 → 0.701이다. 의도 분류도 같은 날 다시 쟀다: 규칙만 83.3% → 86.7%(26/30), 규칙 + 애매할 때만 LLM은 100% 그대로, LLM은 5문항에서 4문항으로 줄었다(`eval/reports/intent_eval.md`).
 
 개선 하나를 적용한 뒤에는 `scripts/measure.sh`로 같은 평가셋을 다시 잰다.
 
